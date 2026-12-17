@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+
+const read = n => JSON.parse(fs.readFileSync(new URL('./fixtures/'+n+'.json', import.meta.url)));
+const base = read('base'), plan = read('20');
+const context = vm.createContext({});
+vm.runInContext(fs.readFileSync('apps-script/Code.gs','utf8'),context);
+const batch = ['base','supplier_on_time','humidity_risk','list_issues','PART001','PART004'].map(read);
+context.get_ = route => {
+  if(route.startsWith('simulate_')) return plan;
+  if(route.startsWith('next_lot')) return read(route.match(/PART\d+/)[0]);
+  return read(route);
+};
+const rows = base.blocked_orders.map((o,i)=>[o.id,o.ship_by,o.packs,0,i<12?'Ready':'Waiting']);
+const sheet = {plan:{getRange:()=>({getValues:()=>[[20,135,129,11,33,13]]})},
+  orders:{getRange:()=>({getValues:()=>rows})}};
+test('two additional orders over priority, four gained and two displaced',()=>{
+  const review=context.review_(sheet);
+  assert.deepEqual([review.priority,review.gained,review.displaced,review.short],[127,4,2,13]);
+  assert.deepEqual(Array.from(review.payload.unlocked),plan.unlocked.map(o=>o.id).sort());
+});
+test('read-only custom formulas',()=>{
+  assert.equal(context.SCO_WHATIF('Candy Cane',20),129);
+  assert.equal(context.SCO_SUPPLIER_ONTIME('Cocoa Ridge'),.67);
+  assert.equal(context.SCO_NEXT_LOT('Gingerbread'),batch[5].lot.id);
+  assert.equal(context.SCO_HUMIDITY(),.89);
+  assert.throws(()=>context.SCO_WHATIF('Gingerbread',20));
+  assert.throws(()=>context.SCO_SUPPLIER_ONTIME(''));
+  for(const n of [null,'',false,-1,20.5,51]) assert.throws(()=>context.packs_(n));
+});
+test('strict expiry cutoff, supplier KPI and high-humidity issue join',()=>{
+  const data=context.rows_(batch);
+  assert.equal(data.calls[0][4],.67);
+  assert.equal(data.orders.length,23);
+  assert.deepEqual(Array.from(data.open,r=>r[0]),[0,0,1,1,1,0,0]);
+  const bad=structuredClone(batch);
+  bad[5].lot.expiry='2027-01-04';
+  assert.throws(()=>context.rows_(bad));
+  bad[5].lot=null;
+  assert.equal(context.rows_(bad).picks[1][2],'No eligible lot');
+});
+test('reject duplicate orders and unsafe text from upstream',()=>{
+  const bad=structuredClone(batch);
+  bad[0].blocked_orders[1].id=bad[0].blocked_orders[0].id;
+  assert.throws(()=>context.rows_(bad));
+  const unsafe=structuredClone(batch);
+  unsafe[1].suppliers[5].name='=1+1';
+  assert.throws(()=>context.rows_(unsafe));
+});
+test('revalidate after dialog and never post on cancel or sheet-only approval',()=>{
+  const calls=[];
+  context.sheets_=()=>({...sheet,book:{toast(){}},log:{appendRow:r=>calls.push(r)}});
+  context.locked_=fn=>fn();
+  const ui={ButtonSet:{YES_NO:1},Button:{YES:1},alert:()=>0};
+  context.SpreadsheetApp={getUi:()=>ui};
+  context.approveInSheet();
+  assert.equal(calls.length,0);
+  ui.alert=()=>1;
+  context.approveInSheet();
+  assert.equal(calls[0][5],'Sheet only');
+  ui.alert=()=>{rows[0][4]='Waiting';return 1};
+  assert.throws(()=>context.approveInSheet(),/disagree/);
+  assert.equal(calls.length,1);
+  rows[0][4]='Ready';
+});

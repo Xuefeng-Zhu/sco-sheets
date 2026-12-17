@@ -1,0 +1,226 @@
+/** @OnlyCurrentDoc */
+const API = 'https://sco-mcp.developer.iris-cloud.app/rush/api/';
+const SITE = 'LOC-WARE-001';
+const SIM = 'simulate_replenishment?strategy=most_orders&extra_packs=';
+const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('SCO Sheets')
+    .addItem('Refresh warehouse data', 'refreshWarehouse')
+    .addItem('Preview plan', 'previewPlan')
+    .addSeparator()
+    .addItem('Review and approve in sheet', 'approveInSheet')
+    .addItem('Review and send to SCO', 'sendToSco')
+    .addToUi();
+}
+
+function require_(ok, message) {
+  if (!ok) throw new Error(message || 'Unexpected SCO snapshot. Refresh before reviewing.');
+}
+
+function decode_(response) {
+  require_(response.getResponseCode() === 200, 'SCO returned HTTP ' + response.getResponseCode());
+  const value = JSON.parse(response.getContentText());
+  require_(!value.error);
+  return value;
+}
+
+function get_(route) {
+  return decode_(UrlFetchApp.fetch(API + route, {followRedirects:false, muteHttpExceptions:true}));
+}
+
+function item_(item) {
+  const key = String(item).trim().toLowerCase();
+  const id = {'candy cane':'PART001','candy canes':'PART001',gingerbread:'PART004'}[key] || key.toUpperCase();
+  require_(typeof id === 'string' && /^PART[0-9]{3}$/.test(id), 'Use an item code such as PART004.');
+  return id;
+}
+
+function lotRoute_(id) {
+  return 'next_lot?product=' + id + '&location=' + SITE + '&today=2026-12-14';
+}
+
+function lot_(r, id) {
+  require_(r.product === id && r.today === '2026-12-14' && r.excluded_through === '2027-01-04');
+  const l = r.lot;
+  if (l === null) return null;
+  require_(l.location === SITE && UUID.test(l.id) && l.expiry > r.excluded_through && l.quantity > 0);
+  return l;
+}
+
+/** Returns the eligible Monday lot ID, or No eligible lot.
+ * @customfunction */
+function SCO_NEXT_LOT(item) {
+  const id = item_(item);
+  const l = lot_(get_(lotRoute_(id)), id);
+  return l ? l.id : 'No eligible lot';
+}
+
+/** On-time receipts as a fraction. Format as percent.
+ * @customfunction */
+function SCO_SUPPLIER_ONTIME(name) {
+  const key = String(name).trim().toLowerCase();
+  const rows = get_('supplier_on_time').suppliers.filter(s =>
+    s.name.toLowerCase() === key || s.supplier.toLowerCase() === key ||
+    (key === 'cocoa ridge' && s.supplier === 'SUP-0003'));
+  require_(rows.length === 1 && rows[0].received > 0, 'Use a unique supplier name or ID.');
+  return rows[0].percent / 100;
+}
+
+/** Peak forecast humidity as a fraction. Format as percent.
+ * @customfunction */
+function SCO_HUMIDITY() {
+  const days = get_('humidity_risk').forecast.filter(d => d.location === SITE);
+  require_(days.length > 0);
+  return Math.max(...days.map(d => d.humidity)) / 100;
+}
+
+function packs_(n) {
+  require_(Number.isInteger(n) && n >= 0 && n <= 50, 'Enter 0 to 50 whole packs.');
+  return n;
+}
+
+function check_(p, n) {
+  require_(p.today === '2026-12-11' && p.ship_by === '2026-12-14' && p.location === SITE &&
+    p.product === 'PART001' && p.basis === 'committed' && p.strategy === 'most_orders' &&
+    p.extra_packs === n && p.hold_lot === '' && p.orders === 140 && p.gap === 50 &&
+    p.baseline_blocked === 23 && p.ready === 117 + p.unlocked.length && !p.newly_blocked.length &&
+    p.ready + p.blocked === p.orders && p.calls[0].supplier === 'SUP-0003' &&
+    UUID.test(p.calls[0].shipment) && p.calls[0].packs >= n);
+  return p;
+}
+
+/** Total ready orders with extra PART001 packs, protecting stock-only promises.
+ * @customfunction */
+function SCO_WHATIF(item, packs) {
+  require_(item_(item) === 'PART001', 'This simulation covers candy cane packs only.');
+  return check_(get_(SIM + packs_(packs)), packs).ready;
+}
+
+function sheets_() {
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const [plan,orders,log] = ['Plan','Orders','Approvals'].map(name => book.getSheetByName(name));
+  require_(plan && orders && log && plan.getRange('B5').getValue() === 'Extra candy cane packs' &&
+    orders.getRange('B5').getValue() === 'Sales order ID' && log.getRange('B5').getValue() === 'Reviewed at (UTC)',
+    'Open the SCO Sheets template and keep its original headers.');
+  return {book,plan,orders,log};
+}
+
+function locked_(fn) {
+  const lock = LockService.getDocumentLock();
+  lock.waitLock(10000);
+  try { return fn(); }
+  finally { SpreadsheetApp.flush(); lock.releaseLock(); }
+}
+
+function day_(iso) {
+  require_(/^\d{4}-\d{2}-\d{2}$/.test(iso) && Number.isFinite(Date.parse(iso)));
+  return Date.parse(iso) / 86400000 + 25569;
+}
+
+function rows_([base,suppliers,weather,issues,...lots]) {
+  check_(base,0);
+  require_([suppliers,weather,issues].every(r => r.today === base.today));
+  const queue = base.blocked_orders;
+  require_(queue.length === 23 && new Set(queue.map(o=>o.id)).size === 23 &&
+    queue.reduce((sum,o)=>sum+o.packs,0) === 50 && queue.every((o,i) =>
+      UUID.test(o.id) && Number.isInteger(o.packs) && o.packs > 0 &&
+      (!i || o.packs >= queue[i-1].packs) && Object.keys(o.missing).length === 1 &&
+      o.missing.PART001 === o.packs));
+  const calls = base.calls.map(c => {
+    const s = suppliers.suppliers.find(s=>s.supplier === c.supplier);
+    require_(s && s.percent === c.on_time_pct && /^[A-Za-z]/.test(s.name) &&
+      [s.percent,c.overdue_days,c.packs,c.additional_ready].every(Number.isFinite));
+    return [s.name,day_(c.due),c.overdue_days,c.packs,s.percent/100,c.additional_ready];
+  });
+  const picks = lots.map((r,i) => {
+    const id = ['PART001','PART004'][i], l = lot_(r,id);
+    return l ? [l.quantity,day_(l.expiry),l.id] : [0,'','No eligible lot'];
+  });
+  const days = weather.forecast.filter(d=>d.location === SITE);
+  require_(calls.length === 4 && picks.length === 2 && days.length === 7 &&
+    days.every((d,i)=>day_(d.day) === day_(base.today)+i && Number.isFinite(d.humidity)) &&
+    weather.threshold === 75 && days.filter(d=>d.humidity>weather.threshold).length ===
+      weather.high_days.find(k=>k.label===SITE).value);
+  return {orders:queue.map(o=>[o.id,day_(o.ship_by),o.packs]),calls,picks,
+    weather:days.map(d=>[day_(d.day),d.humidity/100]),
+    open:days.map(d=>[issues.issues.filter(x=>x.category==='Humidity' && x.location===SITE &&
+      x.description.startsWith(d.day)).length])};
+}
+
+function refreshWarehouse() {
+  const routes = [SIM+0,'supplier_on_time','humidity_risk','list_issues',lotRoute_('PART001'),lotRoute_('PART004')];
+  const data = rows_(UrlFetchApp.fetchAll(routes.map(route =>
+    ({url:API+route,followRedirects:false,muteHttpExceptions:true}))).map(decode_));
+  locked_(()=>{
+    const {plan,orders,book} = sheets_();
+    orders.getRange('B6:D28').setValues(data.orders);
+    plan.getRange('B14:G17').setValues(data.calls);
+    plan.getRange('D21:F22').setValues(data.picks);
+    plan.getRange('B26:C32').setValues(data.weather);
+    plan.getRange('F26:F32').setValues(data.open);
+    plan.getRange('C3').setValue('Dec 11, 2026 snapshot. Refreshed ' + new Date().toISOString());
+    book.toast('Refreshed orders, calls, lots and humidity. Your inputs are unchanged.');
+  });
+}
+
+function review_(s) {
+  const [packs,target,ready,waiting,minimum,short] = s.plan.getRange('B6:G6').getValues()[0];
+  require_(Number.isInteger(target) && target >= 117 && target <= 140,'Enter a target of 117 to 140.');
+  const p = check_(get_(SIM + packs_(packs)),packs);
+  const unlocked = p.unlocked.map(o=>o.id).sort();
+  const rows = s.orders.getRange('B6:G28').getValues();
+  const selected = rows.filter(row=>row[4]==='Ready').map(row=>row[0]).sort();
+  const costs = p.unlocked.concat(p.blocked_orders).map(o=>o.packs).sort((a,b)=>a-b);
+  const needed = costs.slice(0,target-117).reduce((sum,v)=>sum+v,0);
+  require_(ready === p.ready && waiting === p.blocked && minimum === needed &&
+    short === Math.max(0,needed-packs) && JSON.stringify(selected) === JSON.stringify(unlocked),
+    'The sheet and SCO disagree. Refresh and check the order list and formulas.');
+  const priority = p.comparison.find(c=>c.strategy==='priority').ready;
+  const trade = p.comparison.find(c=>c.strategy==='most_orders');
+  return {payload:{packs,target,ready,shipment:p.calls[0].shipment,unlocked},priority,
+    gained:trade.gained.length,displaced:trade.displaced.length,short};
+}
+
+function decide_(mode) {
+  const ui = SpreadsheetApp.getUi(), before = review_(sheets_()), p = before.payload;
+  let message = 'Confirm ' + p.packs + ' usable candy cane packs from Cocoa Ridge by Dec 14.\n' +
+    p.ready + ' of 140 ready, versus ' + before.priority + ' by ship date.\n' +
+    before.gained + ' move in and ' + before.displaced + ' move out versus that priority.\n' +
+    'Target ' + p.target + ' needs ' + before.short + ' more packs.\nShipment ' + p.shipment;
+  if (mode === 'preview') return ui.alert(message);
+  require_(p.packs > 0,'Enter at least one pack for a follow-up.');
+  const send = mode === 'send';
+  const config = send ? connection_() : null;
+  message += send ? '\nOpen an Operations issue in SCO? Stock stays unchanged.\n' + config.url
+                  : '\nRecord this approval in the sheet only?';
+  if (ui.alert('Review replenishment',message,ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  // UI dialogs suspend Apps Script. Acquire the document lock only after confirmation.
+  locked_(()=>{
+    const s = sheets_();
+    require_(JSON.stringify(review_(s)) === JSON.stringify(before),'Plan changed. Review again.');
+    let label = 'Sheet only', ref = p.shipment;
+    if (send) {
+      const r = UrlFetchApp.fetch(config.url,{method:'post',contentType:'application/json',
+        headers:{Authorization:'Bearer '+config.token},payload:JSON.stringify(p),
+        followRedirects:false,muteHttpExceptions:true});
+      const result = decode_(r);
+      require_(UUID.test(result.id),'Check the issue in SCO before retrying.');
+      label = result.reused ? 'Existing SCO issue' : 'SCO issue opened';
+      ref = result.id;
+    }
+    s.log.appendRow(['',new Date().toISOString(),p.packs,p.target,p.ready,label,ref]);
+    s.book.toast(label + ' — see Approvals.');
+  });
+}
+
+function connection_() {
+  const props = PropertiesService.getScriptProperties();
+  const url = props.getProperty('BRIDGE_URL'), token = props.getProperty('BRIDGE_TOKEN');
+  require_(url && /^https:\/\/[a-z0-9.-]+\/approve$/i.test(url) && token && token.length >= 32,
+    'No private bridge configured. Use sheet-only approval or follow the README.');
+  return {url,token};
+}
+function previewPlan() { decide_('preview'); }
+function approveInSheet() { decide_('sheet'); }
+function sendToSco() { decide_('send'); }
