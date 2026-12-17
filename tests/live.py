@@ -18,8 +18,10 @@ if compose:
 else:
     os.environ["SHEETS_TOKEN"] = secrets.token_hex(32)
 plan = sco(PREFIX + "20")
-body = proposal(plan, 135)
-assert body["ready"] == 129
+body = proposal(plan, 135, [8,18,12,10])
+assert body["ready"] == 129 and body["supplier"] == "SUP-0002" and body["extra"] == 13
+other = proposal(sco(PREFIX+"25"), 135, body["capacity"])
+assert other["supplier"] == "SUP-0003" and other["extra"] == 8
 assert sco(PREFIX + "33")["ready"] == 135
 assert sco(PREFIX + "50")["ready"] == 140
 assert sco("list_issues")["local"]
@@ -45,6 +47,9 @@ try:
     else:
         raise RuntimeError("No bridge")
     assert post({**body, "ready":130}) == 409
+    assert post({**body, "supplier":"SUP-0003"}) == 409
+    assert post({**body, "capacity":[8,12,12,10]}) == 409
+    assert post({**body, "target":129}) == 409
     first = post(body)
     if compose:
         subprocess.run(["docker", "compose", "up", "-d", "--force-recreate", "--wait", "bridge"], check=True)
@@ -53,6 +58,7 @@ try:
     assert first["id"] == second["id"] and second["reused"]
     rows = [i for i in sco("list_issues")["issues"] if i["id"] == first["id"]]
     assert len(rows)==1 and rows[0]["category"]=="Operations"
+    assert "Golden Oven Bakery (SUP-0002) for 13 extra" in rows[0]["description"]
     print(rows[0]["description"])
 finally:
     if proc is not None:

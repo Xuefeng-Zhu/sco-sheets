@@ -9,6 +9,5 @@ if [[ ! -e "$repo" ]]; then
   git -C "$repo" checkout --detach "$rev"
 fi
 [[ "$(git -C "$repo" rev-parse HEAD)" == "$rev" && -z "$(git -C "$repo" status --porcelain --untracked-files=no)" ]] || { echo 'Unexpected SCO checkout' >&2; exit 1; }
-cd "$repo"
-export COMPOSE_PROJECT_NAME=scosheets
-./setup.sh
+(export COMPOSE_PROJECT_NAME=scosheets; cd "$repo"; ./setup.sh)
+./install-ipm.sh

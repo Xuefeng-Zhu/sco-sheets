@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fresh Sandcovery Amazon Linux demo only. The caller stages just this script,
-# setup.sh and server.py in a private directory on the selected box.
+# setup scripts, IPM module and server.py in a private directory on the selected box.
 set -euo pipefail
 cd "$(dirname "$0")"
 if [[ $(uname -sm) != "Linux x86_64" || $EUID != 0 || -e /opt/sco-sheets ||
@@ -19,7 +19,10 @@ if ! docker compose version; then
 fi
 # The SCO container needs to traverse the bind mount's parent directories.
 mkdir /opt/sco-sheets-data
-install -m 755 setup.sh /opt/sco-sheets-data/setup.sh
+install -m 755 setup.sh install-ipm.sh /opt/sco-sheets-data/
+install -d /opt/sco-sheets-data/iris/ScoSheets
+install -m 644 module.xml /opt/sco-sheets-data/
+install -m 644 API.cls Capacity.cls /opt/sco-sheets-data/iris/ScoSheets/
 /opt/sco-sheets-data/setup.sh
 umask 077
 install -m 700 -d /opt/sco-sheets/bridge

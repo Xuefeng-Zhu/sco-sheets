@@ -1,5 +1,6 @@
 """Single-site approval bridge. Run behind HTTPS on the local SCO host."""
 import base64
+import csv
 import hashlib
 import hmac
 import json
@@ -11,6 +12,7 @@ from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 SITE = "LOC-WARE-001"
 ROOT = "http://127.0.0.1:52773/rush/api/"
+IDS = ("SUP-0003", "SUP-0002", "SUP-0004", "SUP-0005")
 PREFIX = "simulate_replenishment?strategy=most_orders&extra_packs="
 
 
@@ -27,7 +29,8 @@ def sco(route, body=None):
     login = "superuser:" + os.environ["SCO_PASSWORD"]
     headers = {"Authorization": "Basic " + base64.b64encode(login.encode()).decode(),
                "Content-Type": "application/json"}
-    req = Request(ROOT + route, data=json.dumps(body).encode() if body else None, headers=headers)
+    url = "http://127.0.0.1:52773/sheets/rank" if route == "rank" else ROOT + route
+    req = Request(url, data=json.dumps(body).encode() if body else None, headers=headers)
     with build_opener(NoRedirect).open(req, timeout=15) as response:
         result = json.load(response)
     if "error" in result:
@@ -35,7 +38,7 @@ def sco(route, body=None):
     return result
 
 
-def proposal(plan, target):
+def proposal(plan, target, capacity, send=sco):
     """Only accept this contest horizon and the protected maximum-count policy."""
     if (plan["today"], plan["ship_by"], plan["location"], plan["product"],
         plan["basis"], plan["strategy"], plan["hold_lot"], plan["orders"],
@@ -43,29 +46,75 @@ def proposal(plan, target):
             "2026-12-11", "2026-12-14", SITE, "PART001", "committed",
             "most_orders", "", 140, 50, 23):
         raise Conflict("Unexpected planning snapshot")
-    call = plan["calls"][0]
-    if (call["supplier"] != "SUP-0003" or call["packs"] < plan["extra_packs"]
-            or plan["ready"] != 117 + len(plan["unlocked"]) or plan["newly_blocked"]):
+    calls = {c["supplier"]: c for c in plan["calls"]}
+    costs = sorted(o["packs"] for o in plan["unlocked"] + plan["blocked_orders"])
+    packs = plan["extra_packs"]
+    if (len(plan["calls"]) != len(IDS) or set(calls) != set(IDS)
+            or plan["ready"] != 117 + len(plan["unlocked"]) or plan["newly_blocked"]
+            or len(costs) != 23 or sum(costs) != 50):
         raise Conflict("Review supplier and commitments again")
-    return dict(packs=plan["extra_packs"], target=target, ready=plan["ready"],
-                shipment=call["shipment"], unlocked=sorted(x["id"] for x in plan["unlocked"]))
+    ranked = send("rank", dict(packs=packs, target=target, costs=costs, capacity=capacity))
+    if ranked["rates"] != [calls[k]["on_time_pct"] for k in IDS]:
+        raise Conflict("Delivery history changed. Refresh and review again.")
+    extra = max(0, sum(costs[:target - 117]) - packs)
+    supplier = ranked["supplier"]
+    if (extra != ranked["extra"] or not extra or supplier not in IDS
+            or capacity[IDS.index(supplier)] < extra):
+        raise Conflict("No single-supplier call to approve")
+    return dict(packs=packs, target=target, ready=plan["ready"], extra=extra,
+                supplier=supplier, capacity=capacity, shipment=calls[supplier]["shipment"],
+                unlocked=sorted(x["id"] for x in plan["unlocked"]))
+
+
+def read_offers(path):
+    with open(path, encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    offers = {}
+    for row in rows:
+        uid, raw = row["supplier_id"], row["extra_packs"]
+        if (uid not in IDS or uid in offers or row["by_date"] != "2026-12-14"
+                or not raw or not raw.isascii() or not raw.isdecimal() or int(raw) > 50):
+            raise ValueError("Invalid supplier offer")
+        offers[uid] = int(raw)
+    if set(offers) != set(IDS):
+        raise ValueError("Missing supplier offer")
+    return [offers[k] for k in IDS]
+
+
+def check_offers(capacity):
+    if "SHEETS_OFFERS_FILE" not in os.environ:
+        return
+    try:
+        current = read_offers(os.environ["SHEETS_OFFERS_FILE"])
+    except (OSError, KeyError, ValueError, csv.Error) as exc:
+        raise Conflict("Cannot verify supplier offers") from exc
+    if capacity != current:
+        raise Conflict("Supplier offers changed. Review Plan C36:C39.")
 
 
 def commit(payload, db, send=sco):
     if not isinstance(payload, dict):
         raise ValueError()
-    packs, target = payload.get("packs"), payload.get("target")
-    if (type(packs) is not int or not 1 <= packs <= 50 or type(target) is not int
-            or not 117 <= target <= 140 or type(payload.get("ready")) is not int):
+    packs, target, capacity = (payload.get(k) for k in ("packs", "target", "capacity"))
+    if (type(packs) is not int or not 0 <= packs <= 50 or type(target) is not int
+            or not 117 <= target <= 140 or type(payload.get("ready")) is not int
+            or type(payload.get("extra")) is not int or type(capacity) is not list
+            or len(capacity) != len(IDS) or any(type(c) is not int or not 0 <= c <= 50 for c in capacity)):
         raise ValueError()
-    expected = proposal(send(PREFIX + str(packs)), target)
+    check_offers(capacity)
+    plan = send(PREFIX + str(packs))
+    expected = proposal(plan, target, capacity, send)
     if expected != payload:
         raise Conflict("Plan changed. Refresh and review again.")
-    # A target is a planning aid. Changing it alone must not duplicate a call.
-    fingerprint = {k: v for k, v in expected.items() if k != "target"}
-    key = hashlib.sha256(json.dumps(fingerprint, sort_keys=True).encode()).hexdigest()[:20]
-    description = (f"SCO Sheets {key} | Call Cocoa Ridge re {expected['shipment'][:8]}. "
-                   f"Confirm {packs} PART001 by Dec 14 for {expected['ready']}/140 orders.")
+    # Changing a what-if input without changing the actual call is a replay.
+    supplier, extra = expected["supplier"], expected["extra"]
+    call = next(c for c in plan["calls"] if c["supplier"] == supplier)
+    fingerprint = [SITE, plan["ship_by"], plan["product"], supplier, call["shipment"], extra]
+    key = hashlib.sha256(json.dumps(fingerprint).encode()).hexdigest()[:20]
+    description = (f"SCO Sheets {key} | Call {call['name']} ({supplier}) for "
+                   f"{extra} extra PART001 by Dec 14. Ref {call['shipment'][:8]}.")
+    if len(description) > 128:
+        raise Conflict("Supplier reference too long")
     db.execute("CREATE TABLE IF NOT EXISTS requests (ref TEXT PRIMARY KEY, issue TEXT)")
     # A failed read must not consume the one opportunity to POST. Recheck
     # after the lookup in case another worker acquired the key meanwhile.
@@ -79,6 +128,7 @@ def commit(payload, db, send=sco):
                and i["category"] == "Operations" and i["description"] == description]
     if len(matches) > 1 or (matches and not matches[0]):
         raise Conflict("Ambiguous issue lookup. Reconcile in SCO before retrying.")
+    check_offers(capacity)
     # Commit the reservation before a potentially ambiguous network write.
     with db:
         fresh = db.execute("INSERT OR IGNORE INTO requests VALUES (?,NULL)", (key,)).rowcount

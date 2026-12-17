@@ -14,7 +14,11 @@ context.get_ = route => {
   return read(route);
 };
 const rows = base.blocked_orders.map((o,i)=>[o.id,o.ship_by,o.packs,0,i<12?'Ready':'Waiting']);
-const sheet = {plan:{getRange:()=>({getValues:()=>[[20,135,129,11,33,13]]})},
+const capacity = plan.calls.map((c,i)=>[c.name,[8,18,12,10][i]]);
+const advice = 'Extra call for 13 packs · Golden Oven Bakery   /   See capacity in row 34';
+let banner = advice;
+const sheet = {plan:{getRange:key=>({getDisplayValue:()=>banner,
+  getValues:()=>key==='B36:C39'?capacity:[[20,135,129,11,33,13]]})},
   orders:{getRange:()=>({getValues:()=>rows})}};
 test('two additional orders over priority, four gained and two displaced',()=>{
   const review=context.review_(sheet);
@@ -59,7 +63,7 @@ test('revalidate after dialog and never post on cancel or sheet-only approval',(
   assert.equal(calls.length,0);
   ui.alert=()=>1;
   context.approveInSheet();
-  assert.equal(calls[0][5],'Sheet only');
+  assert.match(calls[0][5],/^Sheet only .*Golden Oven Bakery for 13/);
   ui.alert=()=>{rows[0][4]='Waiting';return 1};
   assert.throws(()=>context.approveInSheet(),/disagree/);
   assert.equal(calls.length,1);
@@ -77,4 +81,31 @@ test('Friday expiry excludes Jan 1, Monday excludes Jan 4, planner still uses Mo
   bad[7].lot.expiry='2027-01-01';
   assert.throws(()=>context.rows_(bad));
   assert.equal(context.SCO_WHATIF('Candy Cane',20),129);
+});
+
+test('send matches B11 and uses the selected shipment. Refuse stale, split and changed plans',()=>{
+  const posted=[], logged=[];
+  const ui={ButtonSet:{YES_NO:1},Button:{YES:1},alert:()=>1};
+  context.SpreadsheetApp={getUi:()=>ui};
+  context.sheets_=()=>({...sheet,book:{toast(){}},log:{appendRow:r=>logged.push(r)}});
+  context.locked_=fn=>fn();
+  context.connection_=()=>({url:'https://demo.invalid/approve',token:'demo'});
+  context.UrlFetchApp={fetch:(url,opts)=>{
+    posted.push(JSON.parse(opts.payload));
+    return {getResponseCode:()=>200,getContentText:()=>JSON.stringify({id:plan.unlocked[0].id})};
+  }};
+  context.sendToSco();
+  assert.equal(posted[0].supplier,'SUP-0002');
+  assert.equal(posted[0].shipment,plan.calls[1].shipment);
+  assert.equal(posted[0].extra,13);
+  assert.match(logged[0][5],/Golden Oven Bakery for 13/);
+  ui.alert=()=>{capacity[1][1]=17;return 1};
+  assert.throws(()=>context.sendToSco(),/Plan changed/);
+  capacity[1][1]=12;
+  assert.throws(()=>context.sendToSco(),/Recommendation changed/);
+  banner='No single supplier covers the gap. Review split options below.';
+  assert.throws(()=>context.sendToSco(),/No single supplier/);
+  capacity[1][1]=18;
+  banner=advice;
+  assert.equal(posted.length,1);
 });

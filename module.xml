@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Export generator="Cache" version="25">
+  <Document name="sco-sheets.ZPM">
+    <Module>
+      <Name>sco-sheets</Name>
+      <Version>1.3.0</Version>
+      <Packaging>module</Packaging>
+      <SourcesRoot>iris</SourcesRoot>
+      <Resource Name="ScoSheets.PKG"/>
+    </Module>
+  </Document>
+</Export>

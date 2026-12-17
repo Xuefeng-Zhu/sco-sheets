@@ -2,6 +2,7 @@
 const API = 'https://sco-mcp.developer.iris-cloud.app/rush/api/';
 const SITE = 'LOC-WARE-001';
 const SIM = 'simulate_replenishment?strategy=most_orders&extra_packs=';
+const SUPPLIERS = ['SUP-0003','SUP-0002','SUP-0004','SUP-0005'];
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
 function onOpen() {
@@ -93,8 +94,8 @@ function check_(p, n) {
     p.product === 'PART001' && p.basis === 'committed' && p.strategy === 'most_orders' &&
     p.extra_packs === n && p.hold_lot === '' && p.orders === 140 && p.gap === 50 &&
     p.baseline_blocked === 23 && p.ready === 117 + p.unlocked.length && !p.newly_blocked.length &&
-    p.ready + p.blocked === p.orders && p.calls[0].supplier === 'SUP-0003' &&
-    UUID.test(p.calls[0].shipment) && p.calls[0].packs >= n);
+    p.ready + p.blocked === p.orders && p.calls.length === SUPPLIERS.length &&
+    SUPPLIERS.every(id=>p.calls.some(c=>c.supplier===id && UUID.test(c.shipment))));
   return p;
 }
 
@@ -190,19 +191,38 @@ function review_(s) {
     'The sheet and SCO disagree. Refresh and check the order list and formulas.');
   const priority = p.comparison.find(c=>c.strategy==='priority').ready;
   const trade = p.comparison.find(c=>c.strategy==='most_orders');
-  return {payload:{packs,target,ready,shipment:p.calls[0].shipment,unlocked},priority,
+  const capacities = s.plan.getRange('B36:C39').getValues();
+  let winner = null;
+  const capacity = SUPPLIERS.map((id,i)=>{
+    const call = p.calls.find(c=>c.supplier===id);
+    const [name,limit] = capacities[i];
+    require_(name===call.name && Number.isFinite(call.on_time_pct),
+      'Check supplier names and delivery history.');
+    packs_(limit);
+    if (short>0 && limit>=short && call.on_time_pct>(winner ? winner.on_time_pct : 0)) winner=call;
+    return limit;
+  });
+  const advice = short===0 ? 'Target covered. No extra call.' :
+    !winner ? 'No single supplier covers the gap. Review split options below.' :
+    'Extra call for '+short+' packs · '+winner.name+' / See capacity in row 34';
+  require_(s.plan.getRange('B11').getDisplayValue().trim().replace(/\s+/g,' ')===advice,
+    'Recommendation changed. Check Plan B11 and refresh before approval.');
+  const action = winner ? 'Call '+winner.name+' for '+short+' extra PART001 by Dec 14.' : advice;
+  return {payload:{packs,target,ready,shipment:winner ? winner.shipment : '',
+    supplier:winner ? winner.supplier : '',extra:short,capacity,unlocked},priority,action,
     gained:trade.gained.length,displaced:trade.displaced.length,short};
 }
 
 function decide_(mode) {
   const ui = SpreadsheetApp.getUi(), before = review_(sheets_()), p = before.payload;
-  let message = 'Confirm ' + p.packs + ' usable candy cane packs from Cocoa Ridge by Dec 14.\n' +
+  let message = before.action + '\n' + p.packs + ' usable packs assumed. ' +
     p.ready + ' of 140 ready, versus ' + before.priority + ' by ship date.\n' +
     before.gained + ' move in and ' + before.displaced + ' move out versus that priority.\n' +
-    'Target ' + p.target + ' needs ' + before.short + ' more packs.\nShipment ' + p.shipment;
+    'Target ' + p.target + ' needs ' + before.short + ' more packs.' +
+    (p.shipment ? '\nReference shipment '+p.shipment : '');
   if (mode === 'preview') return ui.alert(message);
-  require_(p.packs > 0,'Enter at least one pack for a follow-up.');
   const send = mode === 'send';
+  if (send) require_(p.supplier, before.action);
   const config = send ? connection_() : null;
   message += send ? '\nOpen an Operations issue in SCO? Stock stays unchanged.\n' + config.url
                   : '\nRecord this approval in the sheet only?';
@@ -221,7 +241,7 @@ function decide_(mode) {
       label = result.reused ? 'Existing SCO issue' : 'SCO issue opened';
       ref = result.id;
     }
-    s.log.appendRow(['',new Date().toISOString(),p.packs,p.target,p.ready,label,ref]);
+    s.log.appendRow(['',new Date().toISOString(),p.packs,p.target,p.ready,label + " · " + before.action,ref]);
     s.book.toast(label + ' — see Approvals.');
   });
 }

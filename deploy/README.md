@@ -14,7 +14,7 @@ python3 deploy/sandcovery.py install "$BOX"
 python3 deploy/sandcovery.py pair "$BOX"
 ```
 
-Installation runs the pinned [setup script](../setup.sh), starts the bridge as a dedicated system user, and limits requests to POST /approve through nginx. On a setup error inspect /var/log/sco-sheets-setup.log and the sco-sheets systemd journal on the box. The installer refuses an existing stack. Use check for an already deployed box.
+Installation runs the pinned [setup script](../setup.sh), installs the ScoSheets IPM module, starts the bridge as a dedicated system user, and limits requests to POST /approve through nginx. On a setup error inspect /var/log/sco-sheets-setup.log and the sco-sheets systemd journal on the box. The installer refuses an existing stack. Use check for an already deployed box.
 
 ## Connect the Sheet
 
@@ -31,6 +31,6 @@ python3 deploy/sandcovery.py check "$BOX"
 python3 deploy/sandcovery.py check "$BOX" --issue "$ISSUE_ID"
 ```
 
-For a full demo, select **Plan**, set B6 to 20 and C6 to 135, then choose **SCO Sheets → Review and send to SCO**. Verify that the destination contains your sandbox UUID. Selecting **Yes** creates an issue for Cocoa Ridge covering 20 packs and 129 ready orders. It leaves 11 waiting and 13 more packs needed to reach 135. Repeating that approval on the same deployment should return the original ID. A closed issue no longer appears in the open-issue check.
+For a full demo, select **Plan**, set B6 to 20 and C6 to 135, then choose **SCO Sheets → Review and send to SCO**. Verify that the destination contains your sandbox UUID. Selecting **Yes** creates a Golden Oven Bakery follow-up for the 13 extra packs still needed. The 20 assumed packs already support 129 ready orders. Try B6 at 25 for a Cocoa Ridge follow-up for eight. B6 at 33 or insufficient capacity for a single call stops Send. Repeating that approval on the same deployment should return the original ID. A closed issue no longer appears in the open-issue check.
 
 When the demo ends, stop your dedicated box in Sandcovery or let it expire. Remove the two script properties or replace them during the next pairing. The planner and public snapshot reads work independently.
