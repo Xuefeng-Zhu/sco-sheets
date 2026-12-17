@@ -1,0 +1,103 @@
+Capacity scenario,Usable packs,Orders ready,Gap to 135,Next call,Waiting
+Golden Oven · 18 packs,0,117,33,Split needed,23
+Golden Oven · 18 packs,1,118,32,Split needed,22
+Golden Oven · 18 packs,2,119,31,Split needed,21
+Golden Oven · 18 packs,3,120,30,Split needed,20
+Golden Oven · 18 packs,4,121,29,Split needed,19
+Golden Oven · 18 packs,5,121,28,Split needed,19
+Golden Oven · 18 packs,6,122,27,Split needed,18
+Golden Oven · 18 packs,7,122,26,Split needed,18
+Golden Oven · 18 packs,8,123,25,Split needed,17
+Golden Oven · 18 packs,9,123,24,Split needed,17
+Golden Oven · 18 packs,10,124,23,Split needed,16
+Golden Oven · 18 packs,11,124,22,Split needed,16
+Golden Oven · 18 packs,12,125,21,Split needed,15
+Golden Oven · 18 packs,13,125,20,Split needed,15
+Golden Oven · 18 packs,14,126,19,Split needed,14
+Golden Oven · 18 packs,15,126,18,Golden Oven Bakery,14
+Golden Oven · 18 packs,16,127,17,Golden Oven Bakery,13
+Golden Oven · 18 packs,17,127,16,Golden Oven Bakery,13
+Golden Oven · 18 packs,18,128,15,Golden Oven Bakery,12
+Golden Oven · 18 packs,19,128,14,Golden Oven Bakery,12
+Golden Oven · 18 packs,20,129,13,Golden Oven Bakery,11
+Golden Oven · 18 packs,21,129,12,Harvest Hollow Nut Co.,11
+Golden Oven · 18 packs,22,130,11,Harvest Hollow Nut Co.,10
+Golden Oven · 18 packs,23,130,10,Harvest Hollow Nut Co.,10
+Golden Oven · 18 packs,24,131,9,Harvest Hollow Nut Co.,9
+Golden Oven · 18 packs,25,131,8,Cocoa Ridge Chocolatiers,9
+Golden Oven · 18 packs,26,132,7,Cocoa Ridge Chocolatiers,8
+Golden Oven · 18 packs,27,132,6,Cocoa Ridge Chocolatiers,8
+Golden Oven · 18 packs,28,133,5,Cocoa Ridge Chocolatiers,7
+Golden Oven · 18 packs,29,133,4,Cocoa Ridge Chocolatiers,7
+Golden Oven · 18 packs,30,134,3,Cocoa Ridge Chocolatiers,6
+Golden Oven · 18 packs,31,134,2,Cocoa Ridge Chocolatiers,6
+Golden Oven · 18 packs,32,134,1,Cocoa Ridge Chocolatiers,6
+Golden Oven · 18 packs,33,135,0,Target covered,5
+Golden Oven · 18 packs,34,135,0,Target covered,5
+Golden Oven · 18 packs,35,135,0,Target covered,5
+Golden Oven · 18 packs,36,136,0,Target covered,4
+Golden Oven · 18 packs,37,136,0,Target covered,4
+Golden Oven · 18 packs,38,136,0,Target covered,4
+Golden Oven · 18 packs,39,137,0,Target covered,3
+Golden Oven · 18 packs,40,137,0,Target covered,3
+Golden Oven · 18 packs,41,137,0,Target covered,3
+Golden Oven · 18 packs,42,138,0,Target covered,2
+Golden Oven · 18 packs,43,138,0,Target covered,2
+Golden Oven · 18 packs,44,138,0,Target covered,2
+Golden Oven · 18 packs,45,138,0,Target covered,2
+Golden Oven · 18 packs,46,139,0,Target covered,1
+Golden Oven · 18 packs,47,139,0,Target covered,1
+Golden Oven · 18 packs,48,139,0,Target covered,1
+Golden Oven · 18 packs,49,139,0,Target covered,1
+Golden Oven · 18 packs,50,140,0,Target covered,0
+Golden Oven · 12 packs,0,117,33,Split needed,23
+Golden Oven · 12 packs,1,118,32,Split needed,22
+Golden Oven · 12 packs,2,119,31,Split needed,21
+Golden Oven · 12 packs,3,120,30,Split needed,20
+Golden Oven · 12 packs,4,121,29,Split needed,19
+Golden Oven · 12 packs,5,121,28,Split needed,19
+Golden Oven · 12 packs,6,122,27,Split needed,18
+Golden Oven · 12 packs,7,122,26,Split needed,18
+Golden Oven · 12 packs,8,123,25,Split needed,17
+Golden Oven · 12 packs,9,123,24,Split needed,17
+Golden Oven · 12 packs,10,124,23,Split needed,16
+Golden Oven · 12 packs,11,124,22,Split needed,16
+Golden Oven · 12 packs,12,125,21,Split needed,15
+Golden Oven · 12 packs,13,125,20,Split needed,15
+Golden Oven · 12 packs,14,126,19,Split needed,14
+Golden Oven · 12 packs,15,126,18,Split needed,14
+Golden Oven · 12 packs,16,127,17,Split needed,13
+Golden Oven · 12 packs,17,127,16,Split needed,13
+Golden Oven · 12 packs,18,128,15,Split needed,12
+Golden Oven · 12 packs,19,128,14,Split needed,12
+Golden Oven · 12 packs,20,129,13,Split needed,11
+Golden Oven · 12 packs,21,129,12,Harvest Hollow Nut Co.,11
+Golden Oven · 12 packs,22,130,11,Harvest Hollow Nut Co.,10
+Golden Oven · 12 packs,23,130,10,Harvest Hollow Nut Co.,10
+Golden Oven · 12 packs,24,131,9,Harvest Hollow Nut Co.,9
+Golden Oven · 12 packs,25,131,8,Cocoa Ridge Chocolatiers,9
+Golden Oven · 12 packs,26,132,7,Cocoa Ridge Chocolatiers,8
+Golden Oven · 12 packs,27,132,6,Cocoa Ridge Chocolatiers,8
+Golden Oven · 12 packs,28,133,5,Cocoa Ridge Chocolatiers,7
+Golden Oven · 12 packs,29,133,4,Cocoa Ridge Chocolatiers,7
+Golden Oven · 12 packs,30,134,3,Cocoa Ridge Chocolatiers,6
+Golden Oven · 12 packs,31,134,2,Cocoa Ridge Chocolatiers,6
+Golden Oven · 12 packs,32,134,1,Cocoa Ridge Chocolatiers,6
+Golden Oven · 12 packs,33,135,0,Target covered,5
+Golden Oven · 12 packs,34,135,0,Target covered,5
+Golden Oven · 12 packs,35,135,0,Target covered,5
+Golden Oven · 12 packs,36,136,0,Target covered,4
+Golden Oven · 12 packs,37,136,0,Target covered,4
+Golden Oven · 12 packs,38,136,0,Target covered,4
+Golden Oven · 12 packs,39,137,0,Target covered,3
+Golden Oven · 12 packs,40,137,0,Target covered,3
+Golden Oven · 12 packs,41,137,0,Target covered,3
+Golden Oven · 12 packs,42,138,0,Target covered,2
+Golden Oven · 12 packs,43,138,0,Target covered,2
+Golden Oven · 12 packs,44,138,0,Target covered,2
+Golden Oven · 12 packs,45,138,0,Target covered,2
+Golden Oven · 12 packs,46,139,0,Target covered,1
+Golden Oven · 12 packs,47,139,0,Target covered,1
+Golden Oven · 12 packs,48,139,0,Target covered,1
+Golden Oven · 12 packs,49,139,0,Target covered,1
+Golden Oven · 12 packs,50,140,0,Target covered,0

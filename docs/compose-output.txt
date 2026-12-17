@@ -1,0 +1,14 @@
+Thu Dec 17 21:52:18 UTC 2026
+0c209f1e941730d907256b4191826dfd1066c1e7
+bridge healthy
+51/51 totals and order sets match SCO
+First / replay {'id': '66acfb2d-be71-4ea4-b497-7d25cc48aebd', 'reused': False} {'id': '66acfb2d-be71-4ea4-b497-7d25cc48aebd', 'reused': True}
+SCO Sheets 749db478a215fdef9477 | Call Cocoa Ridge re d9882c88. Confirm 20 PART001 by Dec 14 for 129/140 orders.
+Persisted issues 1
+Thu Dec 17 21:53:48 UTC 2026
+  Container sheets-approval-bridge-1  Recreate
+ Container sheets-approval-bridge-1  Recreated
+ Container sheets-approval-bridge-1  Starting
+ Container sheets-approval-bridge-1  Started
+ Container sheets-approval-bridge-1  Waiting
+ Container sheets-approval-bridge-1  Healthy

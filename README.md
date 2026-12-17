@@ -29,6 +29,8 @@ At 20 extra packs and a target of 135, **Plan!B11** recommends Golden Oven Baker
 
 The [four capacity estimates](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/data/capacity.csv) are a synthetic scenario created for this workbook. They model additional same-day capacity beyond B6, separate from the in-transit shipments. Rows 36–39 combine that input with the SCO on-time rates by supplier. Only suppliers that cover the entire gap qualify. Changing capacity changes the call recommendation alone. The issue approval still concerns the original Cocoa Ridge shipment.
 
+[Compare all 102 Tableau scenarios](https://public.tableau.com/app/profile/frank.zhu7691/viz/SCOSheets-Whocancoverthegapto135orders/Mondaycapacity) · [Rebuild the extract](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/bi/README.md). Hover over 20 packs in each row to see why the call changes while the same 11 orders wait.
+
 ### Which lot should the picker take?
 
 Switch **Plan!C19** between Friday and Monday. For PART004, Friday December 11 gives **93 units** expiring January 4. On December 14 that lot has exactly 21 days left and fails the strict shelf-life check. The next eligible lot has **50 units** expiring January 14. Only the lot lookup changes. The dispatch horizon stays Monday.
@@ -110,6 +112,8 @@ The [Compose service](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/compos
 3. Under **Apps Script → Project Settings → Script Properties**, set BRIDGE_URL to the full HTTPS URL ending in /approve and BRIDGE_TOKEN to the same random token. Never store SCO credentials in a spreadsheet. The bridge accepts only the pack count, target, ready count, shipment ID and unlocked order IDs. Reads still use the public contest API. The bridge recomputes the plan locally and rejects disagreement.
 4. Choose **Review and send to SCO**, verify the destination and confirm. Check **Approvals** for the returned issue ID. Preserve .runtime/approvals.sqlite across restarts. A repeated plan reuses its issue even if the target changes. If the initial issue lookup fails, retry the plan. The bridge reserves the key only after that lookup succeeds. If a write response is lost, the bridge checks open issues by exact description and refuses to resend an unresolved request. Reconcile such cases manually in SCO. Use one bridge process with persistent storage per installation.
 
+[Clean installation and recalculation results](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/docs/clean-install.md) include the issue receipt before and after container recreation.
+
 ## Offline tests
 
 Use Node 20+ and Python 3.9+ with SQLite. No package installation is required. The fixtures are recorded responses from the public contest API.
@@ -128,9 +132,9 @@ Docker and Embedded Python use the shared backend installed by [setup.sh](https:
 | Bonus Title | Proof | Added |
 | --- | --- | --- |
 | Build Your Own Dataset | [Synthetic supplier capacities](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/data/capacity.csv) change the recommendation in B11. With B6 at 20, reduce C37 to 12. | + |
-| Business Intelligence Visualization | | |
+| Business Intelligence Visualization | [Interactive Tableau report](https://public.tableau.com/app/profile/frank.zhu7691/viz/SCOSheets-Whocancoverthegapto135orders/Mondaycapacity) compares 12 and 18 packs of supplier capacity across 51 SCO plans. Filter by capacity and hover at 20 packs. | + |
 | Embedded Python | [IRIS Query method](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/Rush/Service.cls#L28-L89) runs [the allocation engine](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/rescue.py). [Preview plan](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/apps-script/Code.gs) compares both policies. | + |
-| Docker Container Usage | [Compose configuration](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/compose.yaml) pins SCO Community 2026.1-1.7.3. Run `./setup.sh` and `python3 -m tests.curve` with the environment above. | + |
+| Docker Container Usage | [Sheets bridge](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/compose.yaml) and [installation evidence](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/docs/clean-install.md). [SCO Compose configuration](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/compose.yaml) pins SCO Community 2026.1-1.7.3. Run `./setup.sh` and `python3 -m tests.curve` with the environment above. | + |
 | IPM Package Deployment | | |
 | Online Demo | [View the working plan](https://docs.google.com/spreadsheets/d/1keAllnHH4y1FlBwNBifB9wvwEyf0HBGfC5cUvdtIl1I/edit) and make a copy to change B6 and C19. | + |
 | Implement an InterSystems Community Idea | | |
