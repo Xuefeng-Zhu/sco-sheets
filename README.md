@@ -31,6 +31,8 @@ Format the two rates as percentages. Custom functions read the public API when e
 
 ## Run and test an isolated SCO backend
 
+For a temporary hosted demo, follow the [Sandcovery installation, pairing and receipt checks](deploy/README.md). The instructions below cover the local alternative.
+
 Use a disposable Linux x86-64 host with Git, Docker Compose v2, curl, Bash and Python 3.9+ with SQLite. Keep ports 52773, 8000 and 8787 on loopback. Run the setup on a fresh host only. It installs and seeds the [pinned SCO MCP dependency](https://github.com/Xuefeng-Zhu/sco-mcp/tree/9950f1372e3ac66295ab3f3f90287aed64151a6b) using the official SCO Community 2026.1-1.7.3 image. The demo defaults are for disposable testing only.
 
 ```sh
