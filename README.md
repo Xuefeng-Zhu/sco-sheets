@@ -74,7 +74,7 @@ SCO Sheets shares the [SCO MCP backend at a fixed revision](https://github.com/X
 
 For a temporary hosted demo, follow the [Sandcovery installation, pairing and receipt checks](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/deploy/README.md). The instructions below cover the local alternative.
 
-Use a disposable Linux x86-64 host with Git, Docker Compose v2, curl, Bash and Python 3.9+ with SQLite. Keep ports 52773, 8000 and 8787 on loopback. Run the setup on a fresh host only. Start in a directory where Git can create a new checkout. It installs and seeds the [pinned SCO MCP dependency](https://github.com/Xuefeng-Zhu/sco-mcp/tree/9950f1372e3ac66295ab3f3f90287aed64151a6b) using the official SCO Community 2026.1-1.7.3 image. The demo defaults are for disposable testing only.
+Use a disposable Linux x86-64 host with Git, Docker Compose v2 with `--wait`, curl, Bash, Python 3.9+ with SQLite, and either `sha256sum` or `shasum` for the IPM download. The setup needs root or `sudo` to set ownership of the new SCO database directory. Keep ports 52773, 8000 and 8787 on loopback. Run the setup on a fresh host only. Start in a directory where Git can create a new checkout. It installs and seeds the [pinned SCO MCP dependency](https://github.com/Xuefeng-Zhu/sco-mcp/tree/9950f1372e3ac66295ab3f3f90287aed64151a6b) using the official SCO Community 2026.1-1.7.3 image. The demo defaults are for disposable testing only.
 
 ```sh
 git clone https://github.com/Xuefeng-Zhu/sco-sheets.git
@@ -86,6 +86,22 @@ python3 -m tests.live --disposable
 ```
 
 The setup uses Docker Compose to launch SCO, its gateway, the simulated weather feed and the shared MCP service. The first test checks all 51 quantities and exact order IDs. The second starts a temporary loopback bridge, rejects bad credentials and a changed plan, creates a real test issue and verifies its ID on retry. Find it in the [local SCO dashboard](http://localhost:52773/rush/). Stop the stack with `(cd .runtime/sco-mcp && docker compose -p scosheets down)`.
+
+### Run the approval bridge in Compose
+
+After `./setup.sh`, run these commands from the Sheets checkout on the disposable Linux host. Choose either this service or the single-process test above. Both use port 8787. Use a separate checkout and a fresh Compose volume for each independent SCO database.
+
+```sh
+export SCO_PASSWORD=SYS
+export SHEETS_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+docker compose up --build -d --wait bridge
+python3 -m tests.curve
+python3 -m tests.live --disposable --compose
+docker compose down
+unset SHEETS_TOKEN SCO_PASSWORD
+```
+
+The [Compose service](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/compose.yaml) runs as a non-root user and listens on Linux loopback only. It stores the SQLite ledger in the approvals volume. The disposable test checks rejection of a bad token and a changed plan, posts a reviewed 20-pack plan, recreates the bridge, retries and verifies the same issue ID in SCO. It creates an Operations issue on first use. Keep the ledger with its database. Stop the SCO stack separately as above.
 
 ### Connect the send action
 
@@ -102,6 +118,8 @@ Use Node 20+ and Python 3.9+ with SQLite. No package installation is required. T
 node --test tests/script.test.mjs
 python3 -m unittest -v
 ```
+
+For a formula recalculation regression test, install LibreOffice Calc and run `python3 -m tests.recalculate`. The test edits temporary copies of the distributed XLSX, removes the cached formula values and recalculates them in a fresh headless profile. It leaves your live spreadsheet untouched.
 
 ## Bonus Table
 

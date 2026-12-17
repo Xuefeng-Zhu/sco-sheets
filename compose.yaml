@@ -1,0 +1,22 @@
+name: sheets-approval
+services:
+  bridge:
+    build: ./bridge
+    # SCO and the HTTP listener both bind to the Linux host's loopback.
+    network_mode: host
+    environment:
+      - SHEETS_TOKEN
+      - SCO_PASSWORD
+    volumes:
+      - approvals:/app/.runtime
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-B", "-c", "import socket; socket.create_connection(('127.0.0.1',8787),2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+volumes:
+  approvals:

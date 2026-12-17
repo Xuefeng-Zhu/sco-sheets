@@ -9,9 +9,14 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from bridge.server import PREFIX, proposal, sco
 
-if sys.argv[1:] != ["--disposable"]:
+compose = sys.argv[1:] == ["--disposable", "--compose"]
+if not compose and sys.argv[1:] != ["--disposable"]:
     raise SystemExit("Pass --disposable to create one test Operations issue")
-os.environ["SHEETS_TOKEN"] = secrets.token_hex(32)
+if compose:
+    if len(os.environ.get("SHEETS_TOKEN", "")) < 32:
+        raise SystemExit("Use the same SHEETS_TOKEN as the running Compose service")
+else:
+    os.environ["SHEETS_TOKEN"] = secrets.token_hex(32)
 plan = sco(PREFIX + "20")
 body = proposal(plan, 135)
 assert body["ready"] == 129
@@ -27,11 +32,11 @@ def post(data, token=os.environ["SHEETS_TOKEN"]):
     except HTTPError as exc:
         return exc.code
 
-proc = subprocess.Popen([sys.executable,"bridge/server.py"])
+proc = None if compose else subprocess.Popen([sys.executable,"bridge/server.py"])
 try:
     for _ in range(30):
         time.sleep(.1)
-        assert proc.poll() is None
+        assert proc is None or proc.poll() is None
         try:
             assert post(body, "wrong") == 401
             break
@@ -41,6 +46,8 @@ try:
         raise RuntimeError("No bridge")
     assert post({**body, "ready":130}) == 409
     first = post(body)
+    if compose:
+        subprocess.run(["docker", "compose", "up", "-d", "--force-recreate", "--wait", "bridge"], check=True)
     second = post(body)
     print("First / replay", first, second, flush=True)
     assert first["id"] == second["id"] and second["reused"]
@@ -48,5 +55,6 @@ try:
     assert len(rows)==1 and rows[0]["category"]=="Operations"
     print(rows[0]["description"])
 finally:
-    proc.terminate()
-    proc.wait()
+    if proc is not None:
+        proc.terminate()
+        proc.wait()
