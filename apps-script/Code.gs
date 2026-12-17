@@ -36,23 +36,31 @@ function item_(item) {
   return id;
 }
 
-function lotRoute_(id) {
-  return 'next_lot?product=' + id + '&location=' + SITE + '&today=2026-12-14';
+function pickDay_(day) {
+  const key = String(day === undefined ? 'Monday' : day).trim().toLowerCase();
+  if (key === 'friday' || key === '2026-12-11') return '2026-12-11';
+  if (key === 'monday' || key === '2026-12-14') return '2026-12-14';
+  throw new Error('Choose Friday or Monday for the lot check.');
 }
 
-function lot_(r, id) {
-  require_(r.product === id && r.today === '2026-12-14' && r.excluded_through === '2027-01-04');
+function lotRoute_(id, day) {
+  return 'next_lot?product=' + id + '&location=' + SITE + '&today=' + pickDay_(day);
+}
+
+function lot_(r, id, day) {
+  const pick = pickDay_(day);
+  require_(r.product === id && r.today === pick && r.excluded_through === (pick === '2026-12-11' ? '2027-01-01' : '2027-01-04'));
   const l = r.lot;
   if (l === null) return null;
   require_(l.location === SITE && UUID.test(l.id) && l.expiry > r.excluded_through && l.quantity > 0);
   return l;
 }
 
-/** Returns the eligible Monday lot ID, or No eligible lot.
+/** Returns the eligible Friday or Monday (default) lot ID, or No eligible lot.
  * @customfunction */
-function SCO_NEXT_LOT(item) {
+function SCO_NEXT_LOT(item, day) {
   const id = item_(item);
-  const l = lot_(get_(lotRoute_(id)), id);
+  const l = lot_(get_(lotRoute_(id, day)), id, day);
   return l ? l.id : 'No eligible lot';
 }
 
@@ -134,11 +142,11 @@ function rows_([base,suppliers,weather,issues,...lots]) {
     return [s.name,day_(c.due),c.overdue_days,c.packs,s.percent/100,c.additional_ready];
   });
   const picks = lots.map((r,i) => {
-    const id = ['PART001','PART004'][i], l = lot_(r,id);
+    const id = ['PART001','PART004'][i % 2], l = lot_(r,id,i < 2 ? 'Monday' : 'Friday');
     return l ? [l.quantity,day_(l.expiry),l.id] : [0,'','No eligible lot'];
   });
   const days = weather.forecast.filter(d=>d.location === SITE);
-  require_(calls.length === 4 && picks.length === 2 && days.length === 7 &&
+  require_(calls.length === 4 && picks.length === 4 && days.length === 7 &&
     days.every((d,i)=>day_(d.day) === day_(base.today)+i && Number.isFinite(d.humidity)) &&
     weather.threshold === 75 && days.filter(d=>d.humidity>weather.threshold).length ===
       weather.high_days.find(k=>k.label===SITE).value);
@@ -149,14 +157,18 @@ function rows_([base,suppliers,weather,issues,...lots]) {
 }
 
 function refreshWarehouse() {
-  const routes = [SIM+0,'supplier_on_time','humidity_risk','list_issues',lotRoute_('PART001'),lotRoute_('PART004')];
+  const routes = [SIM+0,'supplier_on_time','humidity_risk','list_issues',lotRoute_('PART001'),lotRoute_('PART004'),
+    lotRoute_('PART001','Friday'),lotRoute_('PART004','Friday')];
   const data = rows_(UrlFetchApp.fetchAll(routes.map(route =>
     ({url:API+route,followRedirects:false,muteHttpExceptions:true}))).map(decode_));
   locked_(()=>{
     const {plan,orders,book} = sheets_();
+    const picker = plan.getRange('B19').getValue() === 'Lot check · pick day';
+    if (picker) pickDay_(plan.getRange('C19').getValue());
     orders.getRange('B6:D28').setValues(data.orders);
     plan.getRange('B14:G17').setValues(data.calls);
-    plan.getRange('D21:F22').setValues(data.picks);
+    if (picker) plan.getRange('D45:F48').setValues(data.picks);
+    else plan.getRange('D21:F22').setValues(data.picks.slice(0,2));
     plan.getRange('B26:C32').setValues(data.weather);
     plan.getRange('F26:F32').setValues(data.open);
     plan.getRange('C3').setValue('Dec 11, 2026 snapshot. Refreshed ' + new Date().toISOString());

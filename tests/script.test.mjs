@@ -7,10 +7,10 @@ const read = n => JSON.parse(fs.readFileSync(new URL('./fixtures/'+n+'.json', im
 const base = read('base'), plan = read('20');
 const context = vm.createContext({});
 vm.runInContext(fs.readFileSync('apps-script/Code.gs','utf8'),context);
-const batch = ['base','supplier_on_time','humidity_risk','list_issues','PART001','PART004'].map(read);
+const batch = ['base','supplier_on_time','humidity_risk','list_issues','PART001','PART004','PART001-friday','PART004-friday'].map(read);
 context.get_ = route => {
   if(route.startsWith('simulate_')) return plan;
-  if(route.startsWith('next_lot')) return read(route.match(/PART\d+/)[0]);
+  if(route.startsWith('next_lot')) return read(route.match(/PART\d+/)[0]+(route.endsWith('2026-12-11')?'-friday':''));
   return read(route);
 };
 const rows = base.blocked_orders.map((o,i)=>[o.id,o.ship_by,o.packs,0,i<12?'Ready':'Waiting']);
@@ -64,4 +64,17 @@ test('revalidate after dialog and never post on cancel or sheet-only approval',(
   assert.throws(()=>context.approveInSheet(),/disagree/);
   assert.equal(calls.length,1);
   rows[0][4]='Ready';
+});
+
+test('Friday expiry excludes Jan 1, Monday excludes Jan 4, planner still uses Monday',()=>{
+  const data=context.rows_(batch);
+  assert.deepEqual(Array.from(data.picks,r=>r[0]),[10,50,10,93]);
+  assert.equal(context.SCO_NEXT_LOT('PART004','Friday'),batch[7].lot.id);
+  assert.equal(context.SCO_NEXT_LOT('PART004','Monday'),batch[5].lot.id);
+  assert.throws(()=>context.SCO_NEXT_LOT('PART004','Sunday'));
+  assert.throws(()=>context.lot_(batch[7],'PART004','Monday'));
+  const bad=structuredClone(batch);
+  bad[7].lot.expiry='2027-01-01';
+  assert.throws(()=>context.rows_(bad));
+  assert.equal(context.SCO_WHATIF('Candy Cane',20),129);
 });

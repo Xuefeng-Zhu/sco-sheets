@@ -57,3 +57,23 @@ class Approval(unittest.TestCase):
         with self.assertRaises(Conflict):
             commit(self.body, self.db, self.send)
         self.assertFalse(self.issues)
+
+    def test_failed_lookup_is_retryable(self):
+        def offline(route, body=None):
+            if route == "list_issues":
+                raise TimeoutError()
+            return self.send(route, body)
+        with self.assertRaises(TimeoutError):
+            commit(self.body, self.db, offline)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM requests").fetchone()[0], 0)
+        self.assertFalse(commit(self.body, self.db, self.send)["reused"])
+        self.assertTrue(commit(self.body, self.db, self.send)["reused"])
+        self.assertEqual(len(self.issues), 1)
+
+    def test_read_only_then_local(self):
+        def readonly(route, body=None):
+            return {"local":False} if route=="list_issues" else self.send(route, body)
+        with self.assertRaisesRegex(Conflict, "local SCO"):
+            commit(self.body, self.db, readonly)
+        self.assertFalse(commit(self.body, self.db, self.send)["reused"])
+        self.assertEqual(len(self.issues), 1)

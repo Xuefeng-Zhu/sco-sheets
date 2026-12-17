@@ -67,21 +67,27 @@ def commit(payload, db, send=sco):
     description = (f"SCO Sheets {key} | Call Cocoa Ridge re {expected['shipment'][:8]}. "
                    f"Confirm {packs} PART001 by Dec 14 for {expected['ready']}/140 orders.")
     db.execute("CREATE TABLE IF NOT EXISTS requests (ref TEXT PRIMARY KEY, issue TEXT)")
-    # Persist the intent before the non-idempotent SCO POST. On an ambiguous
-    # timeout reconcile by exact description, never automatically send again.
-    with db:
-        fresh = db.execute("INSERT OR IGNORE INTO requests VALUES (?,NULL)", (key,)).rowcount
-        known = db.execute("SELECT issue FROM requests WHERE ref=?", (key,)).fetchone()[0]
-    if known:
-        return {"id": known, "reused": True}
+    # A failed read must not consume the one opportunity to POST. Recheck
+    # after the lookup in case another worker acquired the key meanwhile.
+    known = db.execute("SELECT issue FROM requests WHERE ref=?", (key,)).fetchone()
+    if known and known[0]:
+        return {"id": known[0], "reused": True}
     issues = send("list_issues")
     if not issues.get("local"):
         raise Conflict("Write-enabled local SCO required")
     matches = [i["id"] for i in issues["issues"] if i["location"] == SITE
                and i["category"] == "Operations" and i["description"] == description]
-    if len(matches) == 1:
+    if len(matches) > 1 or (matches and not matches[0]):
+        raise Conflict("Ambiguous issue lookup. Reconcile in SCO before retrying.")
+    # Commit the reservation before a potentially ambiguous network write.
+    with db:
+        fresh = db.execute("INSERT OR IGNORE INTO requests VALUES (?,NULL)", (key,)).rowcount
+        known = db.execute("SELECT issue FROM requests WHERE ref=?", (key,)).fetchone()[0]
+    if known:
+        return {"id": known, "reused": True}
+    if matches:
         uid = matches[0]
-    elif not fresh or matches:
+    elif not fresh:
         raise Conflict("Unconfirmed write. Reconcile in SCO before retrying.")
     else:
         reply = send("create_issue", dict(location=SITE, description=description))

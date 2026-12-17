@@ -2,15 +2,15 @@
 
 ## TL;DR
 
-How many candy cane packs should Sam ask Cocoa Ridge to expedite? Open the [starter workbook](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/template/SCO-Sheets.xlsx) in Google Sheets. Set **Plan B6** to 20 and **C6** to 135. The warehouse can fill 129 orders. Another 13 packs would reach the target. See **Orders** for each commitment and its cumulative cost in packs.
+How many candy cane packs should Sam ask Cocoa Ridge to expedite? Open the [public demo](https://docs.google.com/spreadsheets/d/1keAllnHH4y1FlBwNBifB9wvwEyf0HBGfC5cUvdtIl1I/edit) and [make your own copy](https://docs.google.com/spreadsheets/d/1keAllnHH4y1FlBwNBifB9wvwEyf0HBGfC5cUvdtIl1I/copy), or import the [starter workbook](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/template/SCO-Sheets.xlsx) in Google Sheets. Set **Plan B6** to 20 and **C6** to 135. The warehouse can fill 129 orders. Another 13 packs would reach the target. See **Orders** for each commitment and its cumulative cost in packs.
 
-The formulas run on the included InterSystems Supply Chain Orchestrator snapshot without a sign-in to SCO. Install the [bound script](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/apps-script/Code.gs) for refresh, comparison with ship-date priority, four custom functions and reviewed approvals. The optional [bridge](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/bridge/server.py) opens one Operations issue in a private SCO instance. It never receives goods, sends supplier messages or changes a purchase order.
+The formulas run on the included InterSystems Supply Chain Orchestrator snapshot without a sign-in to SCO. The Google copy includes the [bound script](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/apps-script/Code.gs) for refresh, comparison with ship-date priority, four custom functions and reviewed approvals. The optional [bridge](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/bridge/server.py) opens one Operations issue in a private SCO instance. It never receives goods, sends supplier messages or changes a purchase order.
 
 ![Workbook showing 20 extra packs, 129 ready orders and a gap of 13 packs](https://raw.githubusercontent.com/Xuefeng-Zhu/sco-sheets/main/docs/Plan.png)
 
 ## One-minute check for judges
 
-Leave the order target at 135. Change just the yellow **Plan!B6** input in the imported workbook. All four results work before you install the script.
+Leave the order target at 135. Change just the yellow **Plan!B6** input in your copy. All four results work before you install the script.
 
 | Extra packs | Ready | Waiting | More packs for 135 |
 | ---: | ---: | ---: | ---: |
@@ -23,7 +23,19 @@ Return to **20**. In **Orders**, row 17 consumes the 20th pack. Row 18 needs two
 
 [See the order cutoff](https://raw.githubusercontent.com/Xuefeng-Zhu/sco-sheets/main/docs/Orders.png)
 
+### Which supplier can cover the last 13 packs?
+
+At 20 extra packs and a target of 135, **Plan!B11** recommends Golden Oven Bakery. It can offer 18 more by Monday. Cocoa Ridge has a better on-time rate but only eight extra packs available. Reduce **C37** from 18 to 12. Now no single supplier can cover the gap. Restore 18 and try **B6 = 25**. With just eight missing, Cocoa Ridge becomes the best eligible option. At 33 the call disappears.
+
+The [four capacity estimates](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/data/capacity.csv) are a synthetic scenario created for this workbook. They model additional same-day capacity beyond B6, separate from the in-transit shipments. Rows 36–39 combine that input with the SCO on-time rates by supplier. Only suppliers that cover the entire gap qualify. Changing capacity changes the call recommendation alone. The issue approval still concerns the original Cocoa Ridge shipment.
+
+### Which lot should the picker take?
+
+Switch **Plan!C19** between Friday and Monday. For PART004, Friday December 11 gives **93 units** expiring January 4. On December 14 that lot has exactly 21 days left and fails the strict shelf-life check. The next eligible lot has **50 units** expiring January 14. Only the lot lookup changes. The dispatch horizon stays Monday.
+
 ## Try the planner
+
+For the Google copy, go straight to step 3 if you want live data. The shared sample has no bridge configured.
 
 1. Open the starter workbook link above and choose **Download raw file** on GitHub. Upload the workbook to Drive, open it with Google Sheets and choose **File → Save as Google Sheets** if it is still an Excel file. Use the native copy. No Microsoft account is needed.
 2. In **Extensions → Apps Script**, replace the default function in the new project with the full contents of Code.gs, save and reload the spreadsheet. Keep the original three tabs and headers. Use a fresh template if the layout or formulas have been edited.
@@ -35,12 +47,13 @@ Return to **20**. In **Orders**, row 17 consumes the 20th pack. Row 18 needs two
 
 The December 11, 2026 CrunchCo snapshot covers 140 committed orders through Monday December 14 at LOC-WARE-001. SCO reserves the 117 stock-only orders first. The remaining 23 lack only PART001. The sheet uses the queue delivered by SCO's most_orders strategy, with ties by date and ID. The running sum gives both the maximum order count for a quantity and the minimum quantity for a target. Keep the queue in its original order. The review rechecks the actual set of unlocked IDs against SCO, including after confirmation. The fixed layout rejects changed dimensions or a different planning horizon.
 
-Each supplier row represents a separate alternative. Never sum their impacts. On-time rates come from the supplier KPI. Both lot picks exclude inventory expiring within 21 days of Monday, including January 4. The humidity section pairs the simulated forecast with open issues. The pinned SCO installation runs the delivery and weather cubes, Business KPIs, dashboard, IRIS REST API, weather integration and humidity issue creation. The sheet consumes those results and adds inverse planning and a reviewed write path.
+Each supplier row represents a separate alternative. Never sum their impacts. On-time rates come from the supplier KPI. Both lot picks require more than 21 days of shelf life on the selected day. The humidity section pairs the simulated forecast with open issues. The pinned SCO installation runs the delivery and weather cubes, Business KPIs, dashboard, IRIS REST API, weather integration and humidity issue creation. The sheet consumes those results and adds inverse planning and a reviewed write path.
 
 | Formula | Result |
 | --- | --- |
 | `=SCO_SUPPLIER_ONTIME("Cocoa Ridge")` | 67.0% of received shipments on time |
 | `=SCO_NEXT_LOT("PART004")` | Earliest eligible gingerbread lot ID for Monday |
+| `=SCO_NEXT_LOT("PART004",C19)` | Lot ID for the selected Friday or Monday |
 | `=SCO_HUMIDITY()` | 89% peak warehouse forecast |
 | `=SCO_WHATIF("Candy Cane",20)` | 129 total ready orders |
 
@@ -53,7 +66,7 @@ SCO Sheets shares the [SCO MCP backend at a fixed revision](https://github.com/X
 | Warehouse question | Where to check | SCO implementation |
 | --- | --- | --- |
 | Who should Sam call? | Plan rows 12–17. Cocoa Ridge has 185 on-time receipts out of 276. Its 440-pack shipment was due December 9. | [Delivery cube](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/Rush/DeliveryCube.cls), [purchase order matching](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/Rush/Analytics.cls) and [supplier KPI](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/Rush/SupplierKPI.cls) |
-| Which gingerbread lot can ship? | Plan row 22. The first eligible lot has 50 units expiring January 14, 2027. A January 4 expiry leaves exactly 21 days and fails the rule. | [IRIS REST routes](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/Rush/API.cls) and [next lot query](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/Rush/Service.cls#L70-L85) |
+| Which gingerbread lot can ship? | Plan row 22. Friday gives 93 units. On Monday the first eligible lot has 50 units expiring January 14, 2027. A January 4 expiry leaves exactly 21 days and fails the rule. | [IRIS REST routes](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/Rush/API.cls) and [next lot query](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/Rush/Service.cls#L70-L85) |
 | When should the team inspect dry storage? | Plan rows 24–32. Saturday at 75% is normal. Monday at 89% has an open issue. The contest forecast is simulated. | [Weather input](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/Rush/Weather.cls), [mapping](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/Rush/MapForecast.cls), [issue creation](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/Rush/LoadForecast.cls) and [weather cube](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/Rush/WeatherCube.cls) |
 | What does the warehouse look like? | Compare Plan with the [SCO dashboard](https://sco-mcp.developer.iris-cloud.app/rush/) and [native DeepSee view](https://sco-mcp.developer.iris-cloud.app/rush/deepsee.png). | [Shift KPI](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/Rush/ShiftKPI.cls) and [KPI registration](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/Rush/Analytics.cls) |
 
@@ -79,7 +92,7 @@ The setup uses Docker Compose to launch SCO, its gateway, the simulated weather 
 1. Use a private workbook with trusted editors only. All editors can change the bound script and access its Script Properties. Use a private SCO instance with the same contest data. Never expose the demo gateway or its default credentials. For non-disposable use replace the demo login with a restricted service account and harden the host first.
 2. Set SCO_PASSWORD on the host and generate a random token with `openssl rand -hex 32`. Store it as SHEETS_TOKEN in the bridge environment. Run `python3 bridge/server.py`. Publish only POST /approve through an HTTPS reverse proxy with a valid certificate, request limits and no header logging. The standard library listener is for a controlled demo.
 3. Under **Apps Script → Project Settings → Script Properties**, set BRIDGE_URL to the full HTTPS URL ending in /approve and BRIDGE_TOKEN to the same random token. Never store SCO credentials in a spreadsheet. The bridge accepts only the pack count, target, ready count, shipment ID and unlocked order IDs. Reads still use the public contest API. The bridge recomputes the plan locally and rejects disagreement.
-4. Choose **Review and send to SCO**, verify the destination and confirm. Check **Approvals** for the returned issue ID. Preserve .runtime/approvals.sqlite across restarts. A repeated plan reuses its issue even if the target changes. If a response is lost, the bridge checks open issues by exact description and refuses to resend an unresolved request. Reconcile such cases manually in SCO. Use one bridge process with persistent storage per installation.
+4. Choose **Review and send to SCO**, verify the destination and confirm. Check **Approvals** for the returned issue ID. Preserve .runtime/approvals.sqlite across restarts. A repeated plan reuses its issue even if the target changes. If the initial issue lookup fails, retry the plan. The bridge reserves the key only after that lookup succeeds. If a write response is lost, the bridge checks open issues by exact description and refuses to resend an unresolved request. Reconcile such cases manually in SCO. Use one bridge process with persistent storage per installation.
 
 ## Offline tests
 
@@ -92,16 +105,16 @@ python3 -m unittest -v
 
 ## Bonus Table
 
-Both marked entries use the shared backend installed by [setup.sh](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/setup.sh). To check them on a fresh host, run the isolated setup above and compare the 20-pack workbook result with the 51-scenario check.
+Docker and Embedded Python use the shared backend installed by [setup.sh](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/setup.sh). To check them on a fresh host, run the isolated setup above and compare the 20-pack workbook result with the 51-scenario check.
 
 | Bonus Title | Proof | Added |
 | --- | --- | --- |
-| Build Your Own Dataset | | |
+| Build Your Own Dataset | [Synthetic supplier capacities](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/data/capacity.csv) change the recommendation in B11. With B6 at 20, reduce C37 to 12. | + |
 | Business Intelligence Visualization | | |
 | Embedded Python | [IRIS Query method](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/Rush/Service.cls#L28-L89) runs [the allocation engine](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/src/rescue.py). [Preview plan](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/apps-script/Code.gs) compares both policies. | + |
 | Docker Container Usage | [Compose configuration](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/compose.yaml) pins SCO Community 2026.1-1.7.3. Run `./setup.sh` and `python3 -m tests.curve` with the environment above. | + |
 | IPM Package Deployment | | |
-| Online Demo | | |
+| Online Demo | [View the working plan](https://docs.google.com/spreadsheets/d/1keAllnHH4y1FlBwNBifB9wvwEyf0HBGfC5cUvdtIl1I/edit) and make a copy to change B6 and C19. | + |
 | Implement an InterSystems Community Idea | | |
 | Find a Bug in Supply Chain Orchestrator | | |
 | Complete the Survey | | |
