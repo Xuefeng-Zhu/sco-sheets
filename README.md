@@ -4,7 +4,7 @@
 
 Who can cover the last 13 candy cane packs for Monday? Open the [public demo](https://docs.google.com/spreadsheets/d/1keAllnHH4y1FlBwNBifB9wvwEyf0HBGfC5cUvdtIl1I/edit) and [make your own copy](https://docs.google.com/spreadsheets/d/1keAllnHH4y1FlBwNBifB9wvwEyf0HBGfC5cUvdtIl1I/copy), or import the [starter workbook](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/template/SCO-Sheets.xlsx) in Google Sheets. Set **Plan B6** to 20 and **C6** to 135. The warehouse can fill 129 orders. Another 13 packs would reach the target. See **Orders** for each commitment and its cumulative cost in packs.
 
-The formulas run on the included InterSystems Supply Chain Orchestrator snapshot without a sign-in to SCO. The Google copy includes the [bound script](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/apps-script/Code.gs) for refresh, comparison with ship-date priority, four custom functions and reviewed approvals. The optional [bridge](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/bridge/server.py) opens one Operations issue in a private SCO instance. It never receives goods, sends supplier messages or changes a purchase order.
+The formulas run on the included InterSystems Supply Chain Orchestrator snapshot without a sign-in to SCO. For a private approval test, install the [1.3.0 script](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.0/apps-script/Code.gs) for refresh, comparison with ship-date priority, four custom functions and reviewed approvals. The optional [bridge](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/bridge/server.py) opens one Operations issue in a private SCO instance. It never receives goods, sends supplier messages or changes a purchase order.
 
 ![Workbook showing 20 extra packs, 129 ready orders and a gap of 13 packs](https://raw.githubusercontent.com/Xuefeng-Zhu/sco-sheets/main/docs/Plan.png)
 
@@ -27,7 +27,7 @@ Return to **20**. In **Orders**, row 17 consumes the 20th pack. Row 18 needs two
 
 At 20 extra packs and a target of 135, **Plan!B11** recommends Golden Oven Bakery. It can offer 18 more by Monday. Cocoa Ridge has a better on-time rate but only eight extra packs available. Reduce **C37** from 18 to 12. Now no single supplier can cover the gap. Restore 18 and try **B6 = 25**. With just eight missing, Cocoa Ridge becomes the best eligible option. At 33 the call disappears.
 
-The [four capacity estimates](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/data/capacity.csv) are a synthetic scenario created for this workbook. They model additional same-day capacity beyond B6, separate from the in-transit shipments. Rows 36–39 combine that input with the SCO on-time rates by supplier. Only suppliers that cover the entire gap qualify. Send uses the supplier and additional quantity shown in B11. It stops if no single supplier qualifies or the target is already covered. The [optional PyProd feed](docs/capacity.md) checks the workbook against the latest imported offers.
+The [four capacity estimates](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/data/capacity.csv) are a synthetic scenario created for this workbook. They model additional same-day capacity beyond B6, separate from the in-transit shipments. Rows 36–39 combine that input with the SCO on-time rates by supplier. Only suppliers that cover the entire gap qualify. Send uses the supplier and additional quantity shown in B11. It stops if no single supplier qualifies or the target is already covered. The [optional PyProd feed](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.0/docs/capacity.md) checks the workbook against the latest imported offers.
 
 [Compare all 102 Tableau scenarios](https://public.tableau.com/app/profile/frank.zhu7691/viz/SCOSheets-Whocancoverthegapto135orders/Mondaycapacity) · [Rebuild the extract](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/bi/README.md). Hover over 20 packs in each row to see why the call changes while the same 11 orders wait.
 
@@ -127,28 +127,28 @@ For a formula recalculation regression test, install LibreOffice Calc and run `p
 
 ## Install the SCO component with IPM
 
-The normal setup runs [install-ipm.sh](install-ipm.sh). To verify the packaged component separately, build an archive from this checkout with `python3 -m tarfile -c /tmp/sco-sheets-1.3.0.tgz iris module.xml`. Place it at that path inside the SCO container. In the IPM-enabled SC terminal of a disposable contest installation run
+The normal setup runs [install-ipm.sh](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.0/install-ipm.sh). To verify the packaged component separately, download the [1.3.0 IPM archive](https://github.com/Xuefeng-Zhu/sco-sheets/releases/download/v1.3.0/sco-sheets-1.3.0.tgz) to `/tmp/sco-sheets-1.3.0.tgz` or build an archive from this checkout with `python3 -m tarfile -c /tmp/sco-sheets-1.3.0.tgz iris module.xml`. Place it at that path inside the SCO container. In the IPM-enabled SC terminal of a disposable contest installation run
 
 ```objectscript
 zpm "load /tmp/sco-sheets-1.3.0.tgz"
 write !,"SHEETS-WEB=",##class(ScoSheets.API).Web(),!
 ```
 
-Verify **Activate SUCCESS** and **SHEETS-WEB=1**. From the host with SCO_PASSWORD set, run `python3 -m tests.capacity`. Expect 102 matches. [Verification and sample issue receipts](docs/capacity.md).
+Verify **Activate SUCCESS** and **SHEETS-WEB=1**. From the host with SCO_PASSWORD set, run `python3 -m tests.capacity`. Expect 102 matches. [Verification and sample issue receipts](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.0/docs/capacity.md).
 
 ## Bonus Table
 
-SCO MCP supplies the order simulation. SCO Sheets owns the IPM module, capacity calculation and approval bridge.
+SCO Sheets is available under the [MIT License](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.0/LICENSE). SCO MCP supplies the order simulation. SCO Sheets owns the IPM module, capacity calculation and approval bridge.
 
 | Bonus Title | Proof | Added |
 | --- | --- | --- |
 | Build Your Own Dataset | [Synthetic supplier capacities](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/data/capacity.csv) change the recommendation in B11. With B6 at 20, reduce C37 to 12. | + |
 | Business Intelligence Visualization | [Interactive Tableau report](https://public.tableau.com/app/profile/frank.zhu7691/viz/SCOSheets-Whocancoverthegapto135orders/Mondaycapacity) compares 12 and 18 packs of supplier capacity across 51 SCO plans. Filter by capacity and hover at 20 packs. | + |
-| Embedded Python | [ScoSheets.Capacity](iris/ScoSheets/Capacity.cls) ranks eligible suppliers with SCO shipment and PO history. [Verify 102 scenarios](tests/capacity.py). | + |
+| Embedded Python | [ScoSheets.Capacity](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.0/iris/ScoSheets/Capacity.cls) ranks eligible suppliers with SCO shipment and PO history. [Verify 102 scenarios](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.0/tests/capacity.py). | + |
 | Docker Container Usage | [Sheets bridge](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/compose.yaml) and [installation evidence](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/docs/clean-install.md). [SCO Compose configuration](https://github.com/Xuefeng-Zhu/sco-mcp/blob/9950f1372e3ac66295ab3f3f90287aed64151a6b/compose.yaml) pins SCO Community 2026.1-1.7.3. Run `./setup.sh` and `python3 -m tests.curve` with the environment above. | + |
-| IPM Package Deployment | [Module](module.xml) and [installation check](#install-the-sco-component-with-ipm). | |
+| IPM Package Deployment | [1.3.0 archive](https://github.com/Xuefeng-Zhu/sco-sheets/releases/download/v1.3.0/sco-sheets-1.3.0.tgz), [module](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.0/module.xml) and [installation check](https://github.com/Xuefeng-Zhu/sco-sheets/tree/v1.3.0#install-the-sco-component-with-ipm). | + |
 | Online Demo | [View the working plan](https://docs.google.com/spreadsheets/d/1keAllnHH4y1FlBwNBifB9wvwEyf0HBGfC5cUvdtIl1I/edit) and make a copy to change B6 and C19. | + |
-| Implement an InterSystems Community Idea | [DPI-I-1077](https://ideas.intersystems.com/ideas/DPI-I-1077). [Two PyProd adapters](pyprod/offers.py) deliver supplier limits so Sam can [stop an outdated call](docs/capacity.md#optional-supplier-file-delivery). | |
+| Implement an InterSystems Community Idea | [DPI-I-1077](https://ideas.intersystems.com/ideas/DPI-I-1077). [Two PyProd adapters](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.0/pyprod/offers.py) deliver supplier limits so Sam can [stop an outdated call](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.0/docs/capacity.md#optional-supplier-file-delivery). | + |
 | Find a Bug in Supply Chain Orchestrator | | |
 | Complete the Survey | | |
 | First Article on Developer Community | | |
