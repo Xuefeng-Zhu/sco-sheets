@@ -2,6 +2,8 @@
 
 ## TL;DR
 
+[Watch the 3:40 demonstration](https://xuefeng-zhu.github.io/sco-sheets/video/) · [Download the MP4](https://github.com/Xuefeng-Zhu/sco-sheets/releases/download/v1.3.0/SCO-Sheets.mp4) · [English subtitles](https://github.com/Xuefeng-Zhu/sco-sheets/releases/download/v1.3.0/SCO-Sheets.srt)
+
 Who can cover the last 13 candy cane packs for Monday? Open the [public demo](https://docs.google.com/spreadsheets/d/1keAllnHH4y1FlBwNBifB9wvwEyf0HBGfC5cUvdtIl1I/edit) and [make your own copy](https://docs.google.com/spreadsheets/d/1keAllnHH4y1FlBwNBifB9wvwEyf0HBGfC5cUvdtIl1I/copy), or import the [starter workbook](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/template/SCO-Sheets.xlsx) in Google Sheets. Set **Plan B6** to 20 and **C6** to 135. The warehouse can fill 129 orders. Another 13 packs would reach the target. See **Orders** for each commitment and its cumulative cost in packs.
 
 The formulas run on the included InterSystems Supply Chain Orchestrator snapshot without a sign-in to SCO. For a private approval test, install the [1.3.0 script](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.0/apps-script/Code.gs) for refresh, comparison with ship-date priority, four custom functions and reviewed approvals. The optional [bridge](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/bridge/server.py) opens one Operations issue in a private SCO instance. It never receives goods, sends supplier messages or changes a purchase order.
@@ -153,4 +155,4 @@ SCO Sheets is available under the [MIT License](https://github.com/Xuefeng-Zhu/s
 | Complete the Survey | | |
 | First Article on Developer Community | | |
 | Second Article on Developer Community | | |
-| Video | | |
+| Video | [Watch SCO Sheets (3:40)](https://xuefeng-zhu.github.io/sco-sheets/video/). Change the supply from 20 to 33 packs in Google Sheets, review which orders move and see how a supplier’s capacity changes the recommendation. | + |
