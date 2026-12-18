@@ -151,7 +151,7 @@ SCO Sheets is available under the [MIT License](https://github.com/Xuefeng-Zhu/s
 | IPM Package Deployment | [1.3.1 archive](https://github.com/Xuefeng-Zhu/sco-sheets/releases/download/v1.3.1/sco-sheets-1.3.1.tgz), [module](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.1/module.xml) and [installation check](https://github.com/Xuefeng-Zhu/sco-sheets/tree/v1.3.1#install-the-sco-component-with-ipm). | + |
 | Online Demo | [View the working plan](https://docs.google.com/spreadsheets/d/1keAllnHH4y1FlBwNBifB9wvwEyf0HBGfC5cUvdtIl1I/edit) and make a copy to change B6 and C19. | + |
 | Implement an InterSystems Community Idea | [DPI-I-1077](https://ideas.intersystems.com/ideas/DPI-I-1077). [Two PyProd adapters](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.1/pyprod/offers.py) deliver supplier limits so Sam can [stop an outdated call](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.1/docs/capacity.md#optional-supplier-file-delivery). | + |
-| Find a Bug in Supply Chain Orchestrator | | |
+| Find a Bug in Supply Chain Orchestrator | Two SCO Workbench 1.1.0 reports with runnable examples. [#101](https://github.com/intersystems-community/sco-bug-reports/issues/101) shows how a quoted street shifts the city and country fields in the generated CSV service. [#102](https://github.com/intersystems-community/sco-bug-reports/issues/102) shows a KPI gauge drawing both 25% and 75% targets at 12 o’clock. | + |
 | Complete the Survey | | |
 | First Article on Developer Community | | |
 | Second Article on Developer Community | | |
