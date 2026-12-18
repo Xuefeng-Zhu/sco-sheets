@@ -153,6 +153,6 @@ SCO Sheets is available under the [MIT License](https://github.com/Xuefeng-Zhu/s
 | Implement an InterSystems Community Idea | [DPI-I-1077](https://ideas.intersystems.com/ideas/DPI-I-1077). [Two PyProd adapters](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.1/pyprod/offers.py) deliver supplier limits so Sam can [stop an outdated call](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.1/docs/capacity.md#optional-supplier-file-delivery). | + |
 | Find a Bug in Supply Chain Orchestrator | Two SCO Workbench 1.1.0 reports with runnable examples. [#101](https://github.com/intersystems-community/sco-bug-reports/issues/101) shows how a quoted street shifts the city and country fields in the generated CSV service. [#102](https://github.com/intersystems-community/sco-bug-reports/issues/102) shows a KPI gauge drawing both 25% and 75% targets at 12 o’clock. | + |
 | Complete the Survey | | |
-| First Article on Developer Community | | |
+| First Article on Developer Community | [How Many Packs Do We Need to Ship Six More Orders? Planning Monday’s Dispatch with SCO Sheets](https://community.intersystems.com/post/how-many-packs-do-we-need-ship-six-more-orders-planning-mondays-dispatch-sco-sheets) | + |
 | Second Article on Developer Community | | |
 | Video | [Watch SCO Sheets (3:40)](https://www.youtube.com/watch?v=ktY0hbUURD0). Change the supply from 20 to 33 packs in Google Sheets, review which orders move and see how a supplier’s capacity changes the recommendation. | + |
