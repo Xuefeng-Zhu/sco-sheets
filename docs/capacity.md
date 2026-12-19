@@ -14,6 +14,28 @@ The sheet can explore scenarios offline. For a write, the bound script checks B1
 
 Use a trusted host and synthetic data. Both external folders are simulated inside the disposable SCO container. No Google credentials are required. This example is separate from the Sam in Slack callback scorecard, which also uses DPI-I-1077.
 
+### Verify the decision without a warehouse write
+
+This feed answers **Can I still approve the quantity on screen?** The supplier provides four dated limits in [capacity.csv](../data/capacity.csv). The PyProd service SupplierDrop sends the CSV to the ApprovalInbox operation. The [bridge](../bridge/server.py) reads the resulting file before contacting SCO and checks again after looking up existing issues, before reserving a new write. The consumer uses supplier IDs, the delivery date and pack limits. It needs no call history, reply scores or Slack session.
+
+| Change | What the planner shows | What the bridge permits |
+| --- | --- | --- |
+| 20 usable, Golden Oven offers 18 | 129 ready. Ask Golden Oven for 13. | A matching single call can proceed after review. |
+| A replacement file lowers the offer to 12 while that request is open | The open sheet still shows the old 18 until the operator updates C37. | Reject the old request before the first SCO call. |
+| C37 updated to 12, still 20 usable | Review 8 from Cocoa Ridge and 5 from Harvest Hollow. | No single call covers 13. No issue is sent. |
+| Same file, 25 usable | 131 ready. Ask Cocoa Ridge for 8. | After review, a retry reuses the original issue. |
+
+Run from the repository root with Node 20+ and Python 3.9+ with SQLite.
+
+```sh
+python3 -m unittest -v tests.test_bridge.Approval.test_delivered_offers_change_the_approval tests.test_bridge.Approval.test_supplier_update_during_review
+node --test --test-name-pattern='split proposal' tests/script.test.mjs
+```
+
+The [offline approval tests](../tests/test_bridge.py) replace the CSV in a temporary directory, run the Embedded Python calculation with recorded rates, and store test issues in memory. The [Apps Script check](../tests/script.test.mjs) exercises the split decision separately. These checks cover the consumers. The commands below run the actual IRIS file adapters.
+
+### Verify both deliveries on disposable SCO
+
 After setup, with SCO_PASSWORD set, run from the repository root.
 
 ```sh

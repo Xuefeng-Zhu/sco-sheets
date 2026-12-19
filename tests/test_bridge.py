@@ -5,7 +5,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
-from bridge.server import proposal, commit, Conflict, PREFIX
+from bridge.server import proposal, commit, Conflict, PREFIX, read_offers
 
 
 class Approval(unittest.TestCase):
@@ -25,7 +25,7 @@ class Approval(unittest.TestCase):
             with patch.dict("sys.modules", iris=SimpleNamespace(sql=SimpleNamespace(exec=lambda sql: rows))):
                 exec("def rank(request):\n"+src,ns)
                 return json.loads(ns["rank"](json.dumps(body)))
-        if route == PREFIX+"20":
+        if route == PREFIX + str(self.plan["extra_packs"]):
             return self.plan
         if route == "list_issues":
             return dict(local=True, issues=self.issues)
@@ -57,6 +57,38 @@ class Approval(unittest.TestCase):
             with self.assertRaises(ValueError):
                 commit(dict(self.body,capacity=bad), self.db, self.send)
         self.assertEqual(len(self.issues), 4)
+
+    def test_delivered_offers_change_the_approval(self):
+        # Replay the files at the approval inbox without starting a production.
+        baseline = Path("data/capacity.csv").read_text()
+        with tempfile.TemporaryDirectory() as tmp:
+            feed = Path(tmp) / "current-offers.csv"
+            with patch.dict("os.environ", SHEETS_OFFERS_FILE=str(feed)):
+                feed.write_text(baseline)
+                original = proposal(self.plan, 135, read_offers(feed), self.send)
+                self.assertEqual((original["supplier"], original["extra"]), ("SUP-0002", 13))
+
+                # A second delivery arrives after the operator opened the dialog.
+                incoming = feed.with_name("next.csv")
+                incoming.write_text(baseline.replace(",18,", ",12,"))
+                incoming.replace(feed)
+                with self.assertRaisesRegex(Conflict, "offers changed"):
+                    commit(original, self.db, lambda *_: self.fail("Unexpected SCO request"))
+                limits = read_offers(feed)
+                self.assertEqual(limits, [8, 12, 12, 10])
+                with self.assertRaisesRegex(Conflict, "No single-supplier"):
+                    proposal(self.plan, 135, limits, self.send)
+                self.assertFalse(self.issues)
+
+                # The same reduced offers support a different call at 25 usable packs.
+                self.plan = json.loads(Path("tests/fixtures/25.json").read_text())
+                revised = proposal(self.plan, 135, limits, self.send)
+                self.assertEqual((revised["supplier"], revised["extra"]), ("SUP-0003", 8))
+                self.assertFalse(commit(revised, self.db, self.send)["reused"])
+                self.assertTrue(commit(revised, self.db, self.send)["reused"])
+                self.assertEqual(len(self.issues), 1)
+                self.assertIn("Cocoa Ridge Chocolatiers (SUP-0003) for 8 extra",
+                              self.issues[0]["description"])
 
     def test_supplier_update_during_review(self):
         with tempfile.TemporaryDirectory() as tmp:

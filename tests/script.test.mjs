@@ -124,6 +124,9 @@ test('preview shows full IDs and promised dates, oldest displaced order first',(
 
 test('split proposal uses only the remaining gap and cannot send multiple orders',()=>{
   const original = banner;
+  const previousUI = context.SpreadsheetApp, previousSheets = context.sheets_;
+  context.SpreadsheetApp={getUi:()=>({alert:()=>assert.fail('Split must stop before confirmation')})};
+  context.sheets_=()=>sheet;
   try {
     capacity[1][1]=12;
     banner='Split 13 packs across suppliers. Review H36:H39 before calling.';
@@ -131,7 +134,12 @@ test('split proposal uses only the remaining gap and cannot send multiple orders
     assert.match(r.action,/Cocoa Ridge Chocolatiers × 8, Harvest Hollow Nut Co. × 5/);
     assert.equal(r.payload.supplier,'');
     assert.throws(()=>context.sendToSco(),/No single supplier/);
-  } finally { capacity[1][1]=18;banner=original; }
+  } finally {
+    capacity[1][1]=18;
+    banner=original;
+    context.SpreadsheetApp=previousUI;
+    context.sheets_=previousSheets;
+  }
 });
 
 test('single supplier wins, ties keep sheet order, incomplete capacity is explicit',()=>{
