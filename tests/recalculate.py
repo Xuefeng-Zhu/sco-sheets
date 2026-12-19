@@ -17,18 +17,21 @@ CASES = (
 )
 
 
-def scenario(path, packs, cap):
+def scenario(path, packs, cap, budget=None, overrides=None):
     with ZipFile(SOURCE) as source, ZipFile(path, "w") as output:
         for entry in source.infolist():
             data = source.read(entry)
             if entry.filename.startswith("xl/worksheets/sheet") and entry.filename.endswith(".xml"):
                 xml = data.decode()
-                if entry.filename == "xl/worksheets/sheet1.xml":
-                    for ref, value in (("B6", packs), ("C37", cap)):
-                        pattern = rf'(<c [^>]*r="{ref}"[^>]*><v>)[^<]*(</v>)'
-                        xml, count = re.subn(pattern, rf'\g<1>{value}\g<2>', xml)
-                        assert count == 1, ref
-                xml = re.sub(r'(</f>|<f [^>]*/>)<v>[^<]*</v>', r'\1', xml)
+                updates = {"sheet1.xml": {"B6": packs, "C37": cap},
+                           "sheet4.xml": {} if budget is None else {"B6": budget}}
+                name = entry.filename.rsplit("/", 1)[-1]
+                for ref, value in {**updates.get(name, {}), **(overrides or {}).get(name, {})}.items():
+                    pattern = rf'(<(?:x:)?c [^>]*r="{ref}"[^>]*>)(?:<((?:x:)?v)>[^<]*</\2>)'
+                    xml, count = re.subn(pattern, lambda m: m[1] + (
+                        f"<{m[2]}>{value}</{m[2]}>" if value is not None else ""), xml)
+                    assert count == 1, ref
+                xml = re.sub(r'(</(?:x:)?f>|<(?:x:)?f [^>]*/>)<(?:x:)?v>[^<]*</(?:x:)?v>', r'\1', xml)
                 data = xml.encode()
             output.writestr(entry, data)
 

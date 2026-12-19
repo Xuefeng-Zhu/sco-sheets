@@ -2,6 +2,8 @@
 
 ## TL;DR
 
+**Can Sam afford six more orders?** Open the [sample](https://docs.google.com/spreadsheets/d/1keAllnHH4y1FlBwNBifB9wvwEyf0HBGfC5cUvdtIl1I/edit) or [download the workbook](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/template/SCO-Sheets.xlsx). On **Budget**, $92.60 buys 13 packs and reaches 135 orders. Try $75 in **Budget B6** on a copy. Sam can ship 134 for $68. Row 40 shows which customer still needs the next three packs. All quotes are simulated.
+
 [Watch on YouTube (3:40)](https://www.youtube.com/watch?v=ktY0hbUURD0) · [Chapters and transcript](https://xuefeng-zhu.github.io/sco-sheets/video/) · [Download the MP4](https://github.com/Xuefeng-Zhu/sco-sheets/releases/download/v1.3.0/SCO-Sheets.mp4) · [English subtitles](https://github.com/Xuefeng-Zhu/sco-sheets/releases/download/v1.3.0/SCO-Sheets.srt)
 
 Who can cover the last 13 candy cane packs for Monday? Open the [public demo](https://docs.google.com/spreadsheets/d/1keAllnHH4y1FlBwNBifB9wvwEyf0HBGfC5cUvdtIl1I/edit) and [make your own copy](https://docs.google.com/spreadsheets/d/1keAllnHH4y1FlBwNBifB9wvwEyf0HBGfC5cUvdtIl1I/copy), or import the [starter workbook](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/template/SCO-Sheets.xlsx) in Google Sheets. Set **Plan B6** to 20 and **C6** to 135. The warehouse can fill 129 orders. Another 13 packs would reach the target. Check **Orders → H** before promising dates. The two orders marked **Moves out** were due December 11 and 12. To try a split, change **Plan C37** to 12 and read **H36:H39**.
@@ -29,6 +31,22 @@ Return to **20**. In **Orders**, row 17 consumes the 20th pack. Row 18 needs two
 
 Orders H uses a comparison with ship-date priority from the [SCO snapshot](https://sco-mcp.developer.iris-cloud.app/rush/api/simulate_replenishment?strategy=most_orders&extra_packs=20). For each order the formula reads one character per pack count, from 0 through 50. D means displaced, G means gained and a dash means unchanged. A mismatched order ID, date or quantity triggers a refresh warning. The [live check](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/tests/curve.py) verifies all 51 comparisons. Apps Script recomputes the impact from the current API response before approval.
 
+### What will the next order cost?
+
+Keep **Plan B6** at 20 and **Plan C6** at 135. Change **Budget B6** or the four simulated quotes in **Budget C13:D16**. Freight applies once per used supplier. Capacity comes from **Plan C36:C39**. The budget covers new purchases only.
+
+| Budget | Proposed purchase | Spend | Ready |
+| ---: | --- | ---: | ---: |
+| $0 | No purchase | $0 | 129 |
+| $75 | Harvest Hollow, 10 packs | $68 | 134 |
+| $100 | Golden Oven, 13 packs | $92.60 | 135 |
+
+At $75 the warehouse could afford 11 packs. The eleventh would leave the next order two packs short, so the sheet proposes ten. Raising the budget to $92.60 changes the supplier and covers CUST004. Reduce Golden Oven's capacity to 12 at a $100 budget and compare the split of eight from Cocoa Ridge and five from Harvest Hollow for $95.
+
+The formulas below the affected orders evaluate all 16 supplier combinations. Within each combination, take the cheapest units first after freight. Stop at the target, maximize complete orders within budget, then minimize spend for that count. **Per new order** divides the proposed cost by additional whole orders. For zero added orders it displays **n.a.** Customer IDs follow [the pinned contest orders](https://github.com/isc-chlangle/sc-developer-contest-setup/blob/90f15b90705043aab2cd79092db925acc3604a62/dataset/salesOrders.csv).
+
+**Budget is a separate what-if calculation.** The Apps Script approval still checks Plan's capacity and on-time ranking against SCO. It sends no quotes, budget or split purchases. Change only the yellow inputs on Budget. Restore the sample budget to $100 after testing.
+
 ### Which supplier can cover the last 13 packs?
 
 At 20 extra packs and a target of 135, **Plan!B11** recommends Golden Oven Bakery. It can offer 18 more by Monday. Cocoa Ridge has a better on-time rate but only eight extra packs available. Reduce **C37** from 18 to 12. Now no single supplier can cover the gap. **Call packs** suggests 8 from Cocoa Ridge and 5 from Harvest Hollow. Those 13 packs are a proposal only. Restore 18 and try **B6 = 25**. With just eight missing, Cocoa Ridge becomes the best eligible option. At 33 the call disappears.
@@ -52,7 +70,7 @@ Switch **Plan!C19** between Friday and Monday. For PART004, Friday December 11 g
 The shared sample has no bridge configured. For approval testing use a private copy, install this revision of Code.gs and use the matching bridge and IRIS module.
 
 1. Open the starter workbook link above and choose **Download raw file** on GitHub. Upload the workbook to Drive, open it with Google Sheets and choose **File → Save as Google Sheets** if it is still an Excel file. Use the native copy. No Microsoft account is needed.
-2. In **Extensions → Apps Script**, replace the default function in the new project with the full contents of Code.gs, save and reload the spreadsheet. Keep the original three tabs and headers. Use a fresh template if the layout or formulas have been edited.
+2. In **Extensions → Apps Script**, replace the default function in the new project with the full contents of Code.gs, save and reload the spreadsheet. Keep the original four tabs and headers. Use a fresh template if the layout or formulas have been edited.
 3. Select **SCO Sheets → Refresh warehouse data**. On first use, review the Google consent screen for the current spreadsheet and external requests. Reads use the [public SCO MCP contest snapshot](https://sco-mcp.developer.iris-cloud.app/rush/). Refresh replaces the order inputs, supplier calls, lot picks, forecast and open humidity counts. It preserves your quantities and approval log.
 4. Try 0, 20, 33 and 50 extra usable packs. The results are 117, 129, 135 and 140 ready. Choose **Preview plan** to see who gains and loses relative to shipping by date. At 20 packs, four orders move in and two move out, for a net gain of two. This policy can delay older orders. Review the ship dates before committing.
 5. Choose **Review and approve in sheet** for a spreadsheet-only decision. Cancel makes no change. **Review and send to SCO** needs the private bridge below. Each action requires its own confirmation. Editors can change the log. Use the SCO issue ID to verify a warehouse action.
@@ -135,11 +153,11 @@ node --test tests/script.test.mjs
 python3 -m unittest -v
 ```
 
-For a formula recalculation regression test, install LibreOffice Calc and run `python3 -m tests.recalculate`. The test edits temporary copies of the distributed XLSX, removes the cached formula values and recalculates them in a fresh headless profile. It leaves your live spreadsheet untouched.
+For a formula recalculation regression test, install LibreOffice Calc and run `python3 -m tests.recalculate`. The test edits temporary copies of the distributed XLSX, removes the cached formula values and recalculates them in a fresh headless profile. It leaves your live spreadsheet untouched. Run `python3 -m tests.budget` for 78 further recalculations. An independent integer-cent solver checks total cost, supplier limits, complete orders and the minimum cost to reach the target.
 
 ## Install the SCO component with IPM
 
-SCO Sheets 1.3.2 uses the unchanged 1.3.1 IRIS component. The normal setup runs [install-ipm.sh](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.1/install-ipm.sh). To verify the packaged component separately, download the [1.3.1 IPM archive](https://github.com/Xuefeng-Zhu/sco-sheets/releases/download/v1.3.1/sco-sheets-1.3.1.tgz) to `/tmp/sco-sheets-1.3.1.tgz` or build an archive from this checkout with `python3 -m tarfile -c /tmp/sco-sheets-1.3.1.tgz iris module.xml`. Place it at that path inside the SCO container. In the IPM-enabled SC terminal of a disposable contest installation run
+SCO Sheets 1.3.3 uses the unchanged 1.3.1 IRIS component. The normal setup runs [install-ipm.sh](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.1/install-ipm.sh). To verify the packaged component separately, download the [1.3.1 IPM archive](https://github.com/Xuefeng-Zhu/sco-sheets/releases/download/v1.3.1/sco-sheets-1.3.1.tgz) to `/tmp/sco-sheets-1.3.1.tgz` or build an archive from this checkout with `python3 -m tarfile -c /tmp/sco-sheets-1.3.1.tgz iris module.xml`. Place it at that path inside the SCO container. In the IPM-enabled SC terminal of a disposable contest installation run
 
 ```objectscript
 zpm "load /tmp/sco-sheets-1.3.1.tgz"

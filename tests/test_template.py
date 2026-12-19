@@ -1,5 +1,6 @@
 """Verify the distributed workbook and the inputs behind both decisions."""
 import csv
+import posixpath
 import json
 from pathlib import Path
 import unittest
@@ -53,7 +54,11 @@ class TemplateTest(unittest.TestCase):
 
     def test_capacity_chart_uses_live_planner_ranges(self):
         with ZipFile(ROOT / "template" / "SCO-Sheets.xlsx") as book:
-            chart = ET.fromstring(book.read("xl/charts/chart1.xml"))
+            # Chart parts can be relative to the drawing or workbook.
+            relationships = ET.fromstring(book.read("xl/drawings/_rels/drawing1.xml.rels"))
+            target, = [r.get("Target") for r in relationships if r.get("Type").endswith("/chart")]
+            part = posixpath.normpath(posixpath.join("/xl/drawings", target))
+            chart = ET.fromstring(book.read(part.lstrip("/")))
             drawing = ET.fromstring(book.read("xl/drawings/drawing1.xml"))
         anchor = drawing.find(".//{*}from")
         self.assertEqual((anchor.findtext("{*}col"), anchor.findtext("{*}row")), ("1", "50"))

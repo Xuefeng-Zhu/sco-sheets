@@ -115,6 +115,7 @@ test('preview shows full IDs and promised dates, oldest displaced order first',(
   context.SpreadsheetApp={getUi:()=>({alert:m=>{message=m}})};
   context.sheets_=()=>sheet;
   context.previewPlan();
+  assert.match(message,/Budget quotes are separate/);
   assert.match(message,/2026-12-11 · ee05a91c-f442-4a86-847b-0d0cd7c277d9 · 4 packs/);
   assert.match(message,/2026-12-12 · 7e794f03-e6cc-460f-9b90-50519840aaa2 · 3 packs/);
   assert.ok(message.indexOf('ee05a91c') < message.indexOf('7e794f03'));

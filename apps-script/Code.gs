@@ -258,7 +258,7 @@ function review_(s) {
 
 function decide_(mode) {
   const ui = SpreadsheetApp.getUi(), before = review_(sheets_()), p = before.payload;
-  let message = before.action + '\n' + p.packs + ' usable packs assumed. ' +
+  let message = 'Plan approval uses capacity and delivery performance. Budget quotes are separate.\n' + before.action + '\n' + p.packs + ' usable packs assumed. ' +
     p.ready + ' of 140 ready, versus ' + before.priority + ' by ship date.\n' +
     before.gained + ' move in and ' + before.displaced + ' move out versus that priority.\n' +
     describeOrders_('Moves out · review these ship dates first',before.impact.deferred) +
