@@ -10,8 +10,9 @@ from zipfile import ZipFile
 SOURCE = Path(__file__).resolve().parents[1] / "template" / "SCO-Sheets.xlsx"
 CASES = (
     ("baseline", 20, 18, 129, 13, "Golden Oven Bakery"),
-    ("capacity", 20, 12, 129, 13, "No single supplier covers the gap"),
+    ("capacity", 20, 12, 129, 13, "Split 13 packs"),
     ("partial", 25, 18, 131, 8, "Cocoa Ridge Chocolatiers"),
+    ("insufficient", 0, 0, 117, 33, "Capacity short by 3 packs"),
     ("covered", 33, 18, 135, 0, "Target covered. No extra call."),
 )
 
@@ -44,6 +45,19 @@ def check(path, packs, cap, ready, gap, expected):
     values = [float(read(key)) for key in ("B6", "C37", "D6", "G6")]
     assert values == [packs, cap, ready, gap], values
     assert expected in read("B11"), read("B11")
+    proposed = [int(float(read(f"H{r}"))) for r in range(36,40)]
+    assert proposed == {(20,18):[0,13,0,0],(20,12):[8,0,5,0],(25,18):[8,0,0,0],
+                        (0,0):[8,0,12,10],(33,18):[0,0,0,0]}[packs,cap], proposed
+    if packs == 20:
+        assert "127 ready" in read("B10")
+        with ZipFile(path) as book:
+            orders = ET.fromstring(book.read("xl/worksheets/sheet2.xml"))
+        def order_cell(ref):
+            cell = orders.find(f".//{{*}}c[@r='{ref}']")
+            val = cell.findtext("{*}v")
+            return strings[int(val)] if cell.get("t") == "s" else val
+        moved = {order_cell(f"B{r}") for r in range(6,29) if order_cell(f"H{r}")=="Moves out"}
+        assert moved == {"7e794f03-e6cc-460f-9b90-50519840aaa2", "ee05a91c-f442-4a86-847b-0d0cd7c277d9"}, moved
     print(f"B6={packs} C37={cap} ready={ready} gap={gap} | {read('B11')}")
 
 

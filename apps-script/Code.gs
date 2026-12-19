@@ -177,6 +177,44 @@ function refreshWarehouse() {
   });
 }
 
+// Allocate hypothetical additional packs only. One supplier takes precedence.
+// When splitting, exhaust higher on-time rates first. Ties keep sheet order.
+function sourcing_(gap, offers) {
+  const ranked = offers.slice().sort((a,b)=>b.rate-a.rate);
+  const single = gap > 0 && ranked.find(o=>o.limit >= gap);
+  const requests = [];
+  let remaining = gap;
+  for (const offer of single ? [single] : ranked) {
+    if (!remaining) break;
+    const qty = Math.min(remaining,offer.limit);
+    if (qty) requests.push({name:offer.name,qty});
+    remaining -= qty;
+  }
+  return {requests, remaining, winner:single || null};
+}
+
+function impact_(trade, plan) {
+  const ready = new Map(plan.unlocked.map(o=>[o.id,o]));
+  const waiting = new Map(plan.blocked_orders.map(o=>[o.id,o]));
+  function detail(id, source) {
+    const o = source.get(id);
+    require_(UUID.test(id) && o && Number.isFinite(day_(o.ship_by)) &&
+      Number.isInteger(o.packs) && o.packs>0,'Review the order IDs and ship dates in SCO.');
+    return {id,shipBy:o.ship_by,packs:o.packs};
+  }
+  const byDate = (a,b)=>a.shipBy.localeCompare(b.shipBy) || a.id.localeCompare(b.id);
+  return {
+    deferred:trade.displaced.map(id=>detail(id,waiting)).sort(byDate),
+    added:trade.gained.map(id=>detail(id,ready)).sort(byDate)
+  };
+}
+
+function describeOrders_(label,orders) {
+  if (!orders.length) return '';
+  return '\n'+label+'\n'+orders.map(o=>o.shipBy+' · '+o.id+' · '+o.packs+
+    (o.packs===1?' pack':' packs')).join('\n');
+}
+
 function review_(s) {
   const [packs,target,ready,waiting,minimum,short] = s.plan.getRange('B6:G6').getValues()[0];
   require_(Number.isInteger(target) && target >= 117 && target <= 140,'Enter a target of 117 to 140.');
@@ -192,24 +230,29 @@ function review_(s) {
   const priority = p.comparison.find(c=>c.strategy==='priority').ready;
   const trade = p.comparison.find(c=>c.strategy==='most_orders');
   const capacities = s.plan.getRange('B36:C39').getValues();
-  let winner = null;
-  const capacity = SUPPLIERS.map((id,i)=>{
+  const impact = impact_(trade,p);
+  require_(priority+impact.added.length-impact.deferred.length===ready);
+  const offers = SUPPLIERS.map((id,i)=>{
     const call = p.calls.find(c=>c.supplier===id);
     const [name,limit] = capacities[i];
-    require_(name===call.name && Number.isFinite(call.on_time_pct),
-      'Check supplier names and delivery history.');
-    packs_(limit);
-    if (short>0 && limit>=short && call.on_time_pct>(winner ? winner.on_time_pct : 0)) winner=call;
-    return limit;
+    require_(name===call.name && Number.isFinite(call.on_time_pct));
+    return {name,limit:packs_(limit),rate:call.on_time_pct,supplier:id,shipment:call.shipment};
   });
+  const capacity = offers.map(o=>o.limit);
+  const {requests,remaining,winner} = sourcing_(short,offers);
   const advice = short===0 ? 'Target covered. No extra call.' :
-    !winner ? 'No single supplier covers the gap. Review split options below.' :
-    'Extra call for '+short+' packs · '+winner.name+' / See capacity in row 34';
-  require_(s.plan.getRange('B11').getDisplayValue().trim().replace(/\s+/g,' ')===advice,
-    'Recommendation changed. Check Plan B11 and refresh before approval.');
-  const action = winner ? 'Call '+winner.name+' for '+short+' extra PART001 by Dec 14.' : advice;
+    winner ? 'Extra call for '+short+' packs · '+winner.name+' / See capacity in row 34' :
+    remaining ? 'Capacity short by '+remaining+' packs. Review H36:H39 before calling.' :
+    'Split '+short+' packs across suppliers. Review H36:H39 before calling.';
+  const banner = s.plan.getRange('B11').getDisplayValue().trim().replace(/\s+/g,' ');
+  const legacy = !winner && short>0 && banner==='No single supplier covers the gap. Review split options below.';
+  require_(banner===advice || legacy,'Recommendation changed. Check Plan B11 and refresh before approval.');
+  const action = winner ? 'Call '+winner.name+' for '+short+' extra PART001 by Dec 14.' :
+    !short ? advice : 'No single supplier covers the gap. '+
+    (requests.length ? 'Proposed calls · '+requests.map(o=>o.name+' × '+o.qty).join(', ')+'. ' : '')+
+    (remaining ? remaining+' packs still needed. ' : '')+'Review only. No SCO request will be sent.';
   return {payload:{packs,target,ready,shipment:winner ? winner.shipment : '',
-    supplier:winner ? winner.supplier : '',extra:short,capacity,unlocked},priority,action,
+    supplier:winner ? winner.supplier : '',extra:short,capacity,unlocked},priority,action,impact,
     gained:trade.gained.length,displaced:trade.displaced.length,short};
 }
 
@@ -218,6 +261,8 @@ function decide_(mode) {
   let message = before.action + '\n' + p.packs + ' usable packs assumed. ' +
     p.ready + ' of 140 ready, versus ' + before.priority + ' by ship date.\n' +
     before.gained + ' move in and ' + before.displaced + ' move out versus that priority.\n' +
+    describeOrders_('Moves out · review these ship dates first',before.impact.deferred) +
+    describeOrders_('Moves in',before.impact.added) + '\n' +
     'Target ' + p.target + ' needs ' + before.short + ' more packs.' +
     (p.shipment ? '\nReference shipment '+p.shipment : '');
   if (mode === 'preview') return ui.alert(message);

@@ -109,3 +109,38 @@ test('send matches B11 and uses the selected shipment. Refuse stale, split and c
   banner=advice;
   assert.equal(posted.length,1);
 });
+
+test('preview shows full IDs and promised dates, oldest displaced order first',()=>{
+  let message;
+  context.SpreadsheetApp={getUi:()=>({alert:m=>{message=m}})};
+  context.sheets_=()=>sheet;
+  context.previewPlan();
+  assert.match(message,/2026-12-11 · ee05a91c-f442-4a86-847b-0d0cd7c277d9 · 4 packs/);
+  assert.match(message,/2026-12-12 · 7e794f03-e6cc-460f-9b90-50519840aaa2 · 3 packs/);
+  assert.ok(message.indexOf('ee05a91c') < message.indexOf('7e794f03'));
+  for (const id of plan.comparison[2].gained) assert.ok(message.includes(id));
+  assert.throws(()=>context.impact_({displaced:[plan.unlocked[0].id],gained:[]},plan));
+});
+
+test('split proposal uses only the remaining gap and cannot send multiple orders',()=>{
+  const original = banner;
+  try {
+    capacity[1][1]=12;
+    banner='Split 13 packs across suppliers. Review H36:H39 before calling.';
+    const r=context.review_(sheet);
+    assert.match(r.action,/Cocoa Ridge Chocolatiers × 8, Harvest Hollow Nut Co. × 5/);
+    assert.equal(r.payload.supplier,'');
+    assert.throws(()=>context.sendToSco(),/No single supplier/);
+  } finally { capacity[1][1]=18;banner=original; }
+});
+
+test('single supplier wins, ties keep sheet order, incomplete capacity is explicit',()=>{
+  const offers=[{name:'A',limit:8,rate:80},{name:'B',limit:12,rate:80},{name:'C',limit:0,rate:90}];
+  assert.equal(context.sourcing_(11,offers).winner.name,'B');
+  assert.equal(context.sourcing_(0,offers).requests.length,0);
+  const split=context.sourcing_(13,offers);
+  assert.deepEqual(Array.from(split.requests,o=>[o.name,o.qty]),[['A',8],['B',5]]);
+  assert.equal(split.remaining,0);
+  assert.equal(context.sourcing_(27,offers).remaining,7);
+  assert.equal(context.sourcing_(5,[]).remaining,5);
+});
