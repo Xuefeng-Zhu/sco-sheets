@@ -50,3 +50,17 @@ class TemplateTest(unittest.TestCase):
             self.assertAlmostEqual(float(self.value(f"G{r}")), rate)
         self.assertIn("Golden Oven Bakery", self.value("B11"))
         self.assertFalse(any(int(d["extra_packs"]) >= 13 for d in rows if d["supplier_id"] != "SUP-0002"))
+
+    def test_capacity_chart_uses_live_planner_ranges(self):
+        with ZipFile(ROOT / "template" / "SCO-Sheets.xlsx") as book:
+            chart = ET.fromstring(book.read("xl/charts/chart1.xml"))
+            drawing = ET.fromstring(book.read("xl/drawings/drawing1.xml"))
+        anchor = drawing.find(".//{*}from")
+        self.assertEqual((anchor.findtext("{*}col"), anchor.findtext("{*}row")), ("1", "50"))
+        for kind, columns in (("barChart", "CH"), ("lineChart", "D")):
+            series = chart.findall(".//{*}" + kind + "/{*}ser")
+            self.assertEqual(len(series), len(columns))
+            for item, col in zip(series, columns):
+                self.assertEqual(item.findtext("{*}cat//{*}f"), "Plan!$B$36:$B$39")
+                self.assertEqual(item.findtext("{*}val//{*}f"), f"Plan!${col}$36:${col}$39")
+        self.assertEqual(len(self.plan.findall(".//{*}drawing")), 1)

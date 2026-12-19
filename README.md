@@ -23,7 +23,7 @@ Leave the order target at 135. Change just the yellow **Plan!B6** input in your 
 
 Return to **20**. In **Orders**, row 17 consumes the 20th pack. Row 18 needs two more. If Cocoa Ridge can only confirm 20, plan for 129 orders and flag the shortfall. To promise 135, first secure 33 usable packs. A truck in transit contributes nothing until its stock is usable.
 
-[See the order cutoff](https://raw.githubusercontent.com/Xuefeng-Zhu/sco-sheets/main/docs/Orders.png)
+![Orders column H highlights four orders moving in and two moving out at 20 packs](https://raw.githubusercontent.com/Xuefeng-Zhu/sco-sheets/main/docs/Orders.png)
 
 **What changes for customers?** At 20 packs, shipping by date would fill 127 orders. Four later orders move in and two earlier orders move out. Orders B, C and H show the full IDs, promised dates and changes. Preview plan also lists those orders in date order before approval.
 
@@ -35,11 +35,17 @@ At 20 extra packs and a target of 135, **Plan!B11** recommends Golden Oven Baker
 
 The [four capacity estimates](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/data/capacity.csv) are a synthetic scenario created for this workbook. They model additional same-day capacity beyond B6, separate from the in-transit shipments. Rows 36–39 combine that input with the SCO on-time rates by supplier. Prefer one supplier who can cover the entire gap. Otherwise, allocate the remaining gap in descending on-time order up to each supplier’s limit. Ties follow row order. Plan B11 flags any uncovered quantity. Split calls are for review only. Send uses the supplier and additional quantity shown in B11. It stops if no single supplier qualifies or the target is already covered. The [optional PyProd feed](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/docs/capacity.md) checks the workbook against the latest imported offers.
 
+[Go to the capacity chart](https://docs.google.com/spreadsheets/d/1keAllnHH4y1FlBwNBifB9wvwEyf0HBGfC5cUvdtIl1I/edit#gid=1292013487&range=B51). On Plan, the pale bars show each supplier’s extra capacity and the dark bars show proposed calls. The orange line marks the gap to your target. At **B6 = 20, C6 = 135 and C37 = 12**, no bar reaches the 13-pack line. The two proposed calls together cover it.
+
+![Split proposal with 8 packs from Cocoa Ridge and 5 from Harvest Hollow](https://raw.githubusercontent.com/Xuefeng-Zhu/sco-sheets/main/docs/Capacity.png)
+
 [Compare all 102 Tableau scenarios](https://public.tableau.com/app/profile/frank.zhu7691/viz/SCOSheets-Whocancoverthegapto135orders/Mondaycapacity) · [Rebuild the extract](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/bi/README.md). Hover over 20 packs in each row to see why the call changes while the same 11 orders wait.
 
 ### Which lot should the picker take?
 
 Switch **Plan!C19** between Friday and Monday. For PART004, Friday December 11 gives **93 units** expiring January 4. On December 14 that lot has exactly 21 days left and fails the strict shelf-life check. The next eligible lot has **50 units** expiring January 14. Only the lot lookup changes. The dispatch horizon stays Monday.
+
+![Friday in C19 selects 93 units of gingerbread before Monday’s stricter cutoff](https://raw.githubusercontent.com/Xuefeng-Zhu/sco-sheets/main/docs/Friday.png)
 
 ## Try the planner
 
@@ -133,7 +139,7 @@ For a formula recalculation regression test, install LibreOffice Calc and run `p
 
 ## Install the SCO component with IPM
 
-The normal setup runs [install-ipm.sh](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.1/install-ipm.sh). To verify the packaged component separately, download the [1.3.1 IPM archive](https://github.com/Xuefeng-Zhu/sco-sheets/releases/download/v1.3.1/sco-sheets-1.3.1.tgz) to `/tmp/sco-sheets-1.3.1.tgz` or build an archive from this checkout with `python3 -m tarfile -c /tmp/sco-sheets-1.3.1.tgz iris module.xml`. Place it at that path inside the SCO container. In the IPM-enabled SC terminal of a disposable contest installation run
+SCO Sheets 1.3.2 uses the unchanged 1.3.1 IRIS component. The normal setup runs [install-ipm.sh](https://github.com/Xuefeng-Zhu/sco-sheets/blob/v1.3.1/install-ipm.sh). To verify the packaged component separately, download the [1.3.1 IPM archive](https://github.com/Xuefeng-Zhu/sco-sheets/releases/download/v1.3.1/sco-sheets-1.3.1.tgz) to `/tmp/sco-sheets-1.3.1.tgz` or build an archive from this checkout with `python3 -m tarfile -c /tmp/sco-sheets-1.3.1.tgz iris module.xml`. Place it at that path inside the SCO container. In the IPM-enabled SC terminal of a disposable contest installation run
 
 ```objectscript
 zpm "load /tmp/sco-sheets-1.3.1.tgz"
