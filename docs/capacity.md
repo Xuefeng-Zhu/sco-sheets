@@ -2,6 +2,12 @@
 
 Sam has 20 usable packs and needs another 13 to reach 135 ready orders. A shipment of 440 packs in transit tells him nothing about how many extra packs Cocoa Ridge can supply by Monday. SCO Sheets treats those as two different quantities. It uses the reference shipment to identify whom to call and the shortage to say how many additional packs to request.
 
+## Data added for this workbook
+
+The [four supplier offers](../data/capacity.csv) add a dated capacity table to the contest snapshot. Each row uses `supplier_id` to match SCO history. The `supplier` column names the supplier for the reader. `extra_packs` limits how many additional packs the supplier can provide by `by_date` (December 14). The limits exclude stock already counted in Plan B6. They are synthetic inputs, independent of SCO shipment quantities.
+
+Plan C36:C39 starts at 8, 18, 12 and 10 packs. At 20 usable packs, a target of 135 leaves a gap of 13. Reduce Golden Oven from 18 to 12 and the call becomes a split. Budget C13:D16 adds simulated unit prices and freight per supplier. At a $100 budget the split buys eight from Cocoa Ridge and five from Harvest Hollow for $95. Freight applies once per supplier. Only Plan supports a reviewed single-supplier approval.
+
 ## Verify the calculation
 
 Run `./setup.sh` on the disposable Linux host described in the README. The installer loads the Sheets module in SC and registers the authenticated, loopback-only POST /sheets/rank route. The approval bridge submits four capacities, a target, the usable quantity and the 23 pack costs from local SCO. Embedded Python computes the shortfall and queries SCO shipments, shipment lines and purchase orders. Each receipt counts once, through December 11, only if it has a promised arrival and a matching supplier order. Only a supplier covering the entire gap qualifies. The highest on-time rate wins, with workbook row order breaking ties.
