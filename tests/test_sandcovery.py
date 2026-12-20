@@ -42,4 +42,5 @@ class Deployment(unittest.TestCase):
                 patch.object(deploy, "call") as upload:
             deploy.install(BOX)
             self.assertEqual([Path(c.args[3]).name for c in upload.call_args_list],
-                             ["setup.sh", "install-ipm.sh", "module.xml", "API.cls", "Capacity.cls", "server.py", "install.sh"])
+                             ["setup.sh", "install-ipm.sh", "module.xml", "API.cls", "Capacity.cls", "server.py",
+                              "import-offers.sh", "offers.py", "capacity.csv", "install.sh"])

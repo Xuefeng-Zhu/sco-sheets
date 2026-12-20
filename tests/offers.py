@@ -1,13 +1,28 @@
 """Read-only approval check on the second PyProd batch (Golden Oven reduced to 12)."""
 import os
 import sqlite3
-from bridge.server import sco, proposal, commit, Conflict, PREFIX, read_offers
+import json
+import sys
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+from bridge.server import sco, proposal, commit, Conflict, PREFIX, read_offers, offers_file
 
-offers = read_offers(os.environ["SHEETS_OFFERS_FILE"])
+offers = read_offers(offers_file())
 assert offers == [8, 12, 12, 10]
 plan = sco(PREFIX+"20")
 stale = proposal(plan, 135, [8,18,12,10])
 assert stale["supplier"] == "SUP-0002"
+if sys.argv[1:] == ["--compose"]:
+    # A stale batch must fail even when the original request was recorded.
+    request = Request("http://127.0.0.1:8787/approve", json.dumps(stale).encode(),
+                      {"Authorization": "Bearer " + os.environ["SHEETS_TOKEN"],
+                       "Content-Type": "application/json"})
+    try:
+        with urlopen(request, timeout=15):
+            raise AssertionError("Running bridge accepted the old offer")
+    except HTTPError as exc:
+        assert exc.code == 409 and "offers changed" in json.load(exc)["error"]
+    print("Running Compose bridge refused the previous batch (409)")
 with sqlite3.connect(":memory:") as db:
     def no_write(route, body=None):
         raise AssertionError("Stale offer should stop before any request")

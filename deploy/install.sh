@@ -19,7 +19,10 @@ if ! docker compose version; then
 fi
 # The SCO container needs to traverse the bind mount's parent directories.
 mkdir /opt/sco-sheets-data
-install -m 755 setup.sh install-ipm.sh /opt/sco-sheets-data/
+install -m 755 setup.sh install-ipm.sh import-offers.sh /opt/sco-sheets-data/
+install -D -m 644 server.py /opt/sco-sheets-data/bridge/server.py
+install -D -m 644 offers.py /opt/sco-sheets-data/pyprod/offers.py
+install -D -m 644 capacity.csv /opt/sco-sheets-data/data/capacity.csv
 install -d /opt/sco-sheets-data/iris/ScoSheets
 install -m 644 module.xml /opt/sco-sheets-data/
 install -m 644 API.cls Capacity.cls /opt/sco-sheets-data/iris/ScoSheets/
@@ -36,6 +39,7 @@ After=docker.service network-online.target
 User=sco-sheets
 WorkingDirectory=/opt/sco-sheets
 EnvironmentFile=/opt/sco-sheets/bridge.env
+Environment=SHEETS_OFFERS_FILE=/opt/sco-sheets-data/.runtime/offers/current-offers.csv
 ExecStart=/usr/bin/python3 -B /opt/sco-sheets/bridge/server.py
 Restart=on-failure
 RestartSec=3

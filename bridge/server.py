@@ -68,11 +68,14 @@ def proposal(plan, target, capacity, send=sco):
 
 def read_offers(path):
     with open(path, encoding="utf-8-sig", newline="") as stream:
-        rows = list(csv.DictReader(stream))
+        reader = csv.DictReader(stream, strict=True)
+        if reader.fieldnames != ["supplier_id", "supplier", "extra_packs", "by_date"]:
+            raise ValueError("Unexpected supplier offer columns")
+        rows = list(reader)
     offers = {}
     for row in rows:
         uid, raw = row["supplier_id"], row["extra_packs"]
-        if (uid not in IDS or uid in offers or row["by_date"] != "2026-12-14"
+        if (None in row or uid not in IDS or uid in offers or row["by_date"] != "2026-12-14"
                 or not raw or not raw.isascii() or not raw.isdecimal() or int(raw) > 50):
             raise ValueError("Invalid supplier offer")
         offers[uid] = int(raw)
@@ -81,11 +84,17 @@ def read_offers(path):
     return [offers[k] for k in IDS]
 
 
+DEFAULT_OFFERS = Path(__file__).resolve().parents[1] / ".runtime" / "offers" / "current-offers.csv"
+
+
+def offers_file():
+    return Path(os.environ.get("SHEETS_OFFERS_FILE", DEFAULT_OFFERS))
+
+
 def check_offers(capacity):
-    if "SHEETS_OFFERS_FILE" not in os.environ:
-        return
+    # Reopen on both checks so an atomic replacement during review is visible.
     try:
-        current = read_offers(os.environ["SHEETS_OFFERS_FILE"])
+        current = read_offers(offers_file())
     except (OSError, KeyError, ValueError, csv.Error) as exc:
         raise Conflict("Cannot verify supplier offers") from exc
     if capacity != current:

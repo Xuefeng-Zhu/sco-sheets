@@ -9,7 +9,12 @@ stage=$(mktemp -d .runtime/offers.XXXXXXXX)
 batch="$(basename "$stage").csv"
 wheel="$stage/sdk.whl"
 curl -fsSL --retry 2 https://files.pythonhosted.org/packages/6f/4f/78be7dfd8b45d903f4778bc8a251f1e1ebe1ed361427436ab49b7ea762b0/intersystems_pyprod-0.2.0-py3-none-any.whl -o "$wheel"
-echo "843b6384d3fbb04462795c83d6638e400d60fcc383c64e9d0dd3a1acf391243b  $wheel" | sha256sum -c -
+if command -v sha256sum >/dev/null; then
+  checksum=(sha256sum)
+else
+  checksum=(shasum -a 256)
+fi
+echo "843b6384d3fbb04462795c83d6638e400d60fcc383c64e9d0dd3a1acf391243b  $wheel" | "${checksum[@]}" -c -
 dc cp "$wheel" sco:/tmp/sheets-sdk.whl
 dc cp pyprod/offers.py sco:/tmp/offers.py
 dc exec -T sco sh -ec 'mkdir -p /tmp/sheets-feed/drop /tmp/sheets-feed/inbox; python3 -m zipfile -e /tmp/sheets-sdk.whl /tmp/sheets-sdk'
@@ -51,4 +56,7 @@ import sys
 from bridge.server import read_offers
 print("Validated PyProd delivery for Plan C36:C39", read_offers(sys.argv[1]))
 PY
-mv "$stage/received.csv" .runtime/current-offers.csv
+# Expose only the validated supplier batch to the non-root bridge.
+install -d -m 755 .runtime/offers
+chmod 644 "$stage/received.csv"
+mv "$stage/received.csv" .runtime/offers/current-offers.csv

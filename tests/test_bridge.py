@@ -1,4 +1,5 @@
 import json
+import os
 from types import SimpleNamespace
 from unittest.mock import patch
 import sqlite3
@@ -15,6 +16,40 @@ class Approval(unittest.TestCase):
         self.plan = json.loads(Path("tests/fixtures/20.json").read_text())
         self.body = proposal(self.plan, 135, [8,18,12,10], self.send)
         self.issues = []
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.feed = Path(temp.name) / "current-offers.csv"
+        self.deliver(self.body["capacity"])
+        defaults = patch("bridge.server.DEFAULT_OFFERS", self.feed)
+        defaults.start()
+        self.addCleanup(defaults.stop)
+        env = patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("SHEETS_OFFERS_FILE", None)
+
+    def deliver(self, limits):
+        rows = Path("data/capacity.csv").read_text().splitlines()
+        for i, limit in enumerate(limits, start=1):
+            parts = rows[i].split(",")
+            parts[2] = str(limit)
+            rows[i] = ",".join(parts)
+        self.feed.write_text("\n".join(rows) + "\n")
+
+    def test_default_feed_required_before_any_sco_call(self):
+        def no_request(*args):
+            self.fail("SCO called before the capacity check")
+        self.feed.unlink()
+        with self.assertRaisesRegex(Conflict, "Cannot verify"):
+            commit(self.body, self.db, no_request)
+        self.deliver([8, 19, 12, 10])
+        with self.assertRaisesRegex(Conflict, "offers changed"):
+            commit(self.body, self.db, no_request)
+        duplicate = self.feed.read_text().replace("supplier,", "extra_packs,", 1)
+        self.feed.write_text(duplicate)
+        with self.assertRaisesRegex(Conflict, "Cannot verify"):
+            commit(self.body, self.db, no_request)
+        self.assertFalse(self.issues)
 
     def send(self, route, body=None):
         if route == "rank":
@@ -35,6 +70,7 @@ class Approval(unittest.TestCase):
 
     def test_replay(self):
         self.assertFalse(commit(self.body, self.db, self.send)["reused"])
+        self.deliver([8,19,12,10])
         self.assertTrue(commit(dict(self.body, capacity=[8,19,12,10]), self.db, self.send)["reused"])
         self.assertEqual(len(self.issues), 1)
 
@@ -47,8 +83,10 @@ class Approval(unittest.TestCase):
             caps[k] = max(qty, 13)
             choice = proposal(self.plan, 135, caps, self.send)
             self.assertEqual(choice["supplier"], ["SUP-0003","SUP-0002","SUP-0004","SUP-0005"][k])
+            self.deliver(caps)
             commit(choice, self.db, self.send)
         self.assertEqual(len(self.issues), 4)
+        self.deliver(self.body["capacity"])
         for change in [dict(supplier="SUP-0003"), dict(extra=12), dict(target=130),
                        dict(capacity=[8,12,12,10]), dict(target=129)]:
             with self.assertRaises(Conflict):

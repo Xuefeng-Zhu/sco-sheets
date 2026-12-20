@@ -56,7 +56,8 @@ def install(box):
     if not re.fullmatch(r"/tmp/sco-sheets\.[a-zA-Z0-9]{8}", stage):
         raise RuntimeError("Expected a private staging directory")
     for name in ("setup.sh", "install-ipm.sh", "module.xml",
-                 "iris/ScoSheets/API.cls", "iris/ScoSheets/Capacity.cls", "bridge/server.py", "deploy/install.sh"):
+                 "iris/ScoSheets/API.cls", "iris/ScoSheets/Capacity.cls", "bridge/server.py",
+                 "import-offers.sh", "pyprod/offers.py", "data/capacity.csv", "deploy/install.sh"):
         path = ROOT / name
         call(box, "uploadFile", "--path", stage + "/" + path.name, data=path.read_bytes())
     run(box, f"bash {stage}/install.sh >/var/log/sco-sheets-setup.log 2>&1")

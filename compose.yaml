@@ -7,8 +7,16 @@ services:
     environment:
       - SHEETS_TOKEN
       - SCO_PASSWORD
+      - SHEETS_OFFERS_FILE=/offers/current-offers.csv
     volumes:
       - approvals:/app/.runtime
+      # A single-file bind would keep reading the old inode after each import.
+      - type: bind
+        source: ./.runtime/offers
+        target: /offers
+        read_only: true
+        bind:
+          create_host_path: false
     init: true
     read_only: true
     cap_drop: [ALL]

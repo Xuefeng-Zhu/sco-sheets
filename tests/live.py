@@ -49,6 +49,10 @@ try:
     assert post({**body, "ready":130}) == 409
     assert post({**body, "supplier":"SUP-0003"}) == 409
     assert post({**body, "capacity":[8,12,12,10]}) == 409
+    # A higher offer still covers 13 and keeps the same supplier. Only the
+    # delivered-file check distinguishes this from a valid request.
+    assert post({**body, "capacity":[8,19,12,10]}) == 409
+    print("Unconfirmed 19-pack offer rejected (409), even with the same supplier")
     assert post({**body, "target":129}) == 409
     first = post(body)
     if compose:
