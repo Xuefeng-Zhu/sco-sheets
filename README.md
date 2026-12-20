@@ -51,7 +51,7 @@ The formulas below the affected orders evaluate all 16 supplier combinations. Wi
 
 At 20 extra packs and a target of 135, **Plan!B11** recommends Golden Oven Bakery. It can offer 18 more by Monday. Cocoa Ridge has a better on-time rate but only eight extra packs available. Reduce **C37** from 18 to 12. Now no single supplier can cover the gap. **Call packs** suggests 8 from Cocoa Ridge and 5 from Harvest Hollow. Those 13 packs are a proposal only. Restore 18 and try **B6 = 25**. With just eight missing, Cocoa Ridge becomes the best eligible option. At 33 the call disappears.
 
-The [four capacity estimates](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/data/capacity.csv) are a synthetic scenario created for this workbook. They model additional same-day capacity beyond B6, separate from the in-transit shipments. Rows 36–39 combine that input with the SCO on-time rates by supplier. Prefer one supplier who can cover the entire gap. Otherwise, allocate the remaining gap in descending on-time order up to each supplier’s limit. Ties follow row order. Plan B11 flags any uncovered quantity. Split calls are for review only. Send uses the supplier and additional quantity shown in B11. It stops if no single supplier qualifies or the target is already covered. The [optional PyProd feed](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/docs/capacity.md) checks the workbook against the latest imported offers.
+The [four capacity estimates](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/data/capacity.csv) are a synthetic scenario created for this workbook. They model additional same-day capacity beyond B6, separate from the in-transit shipments. Rows 36–39 combine that input with the SCO on-time rates by supplier. Prefer one supplier who can cover the entire gap. Otherwise, allocate the remaining gap in descending on-time order up to each supplier’s limit. Ties follow row order. Plan B11 flags any uncovered quantity. Split calls are for review only. Send uses the supplier and additional quantity shown in B11. It stops if no single supplier qualifies or the target is already covered. By default, the [PyProd feed](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/docs/capacity.md) checks the workbook against the latest imported offers.
 
 [Go to the capacity chart](https://docs.google.com/spreadsheets/d/1keAllnHH4y1FlBwNBifB9wvwEyf0HBGfC5cUvdtIl1I/edit#gid=1292013487&range=B51). On Plan, the pale bars show each supplier’s extra capacity and the dark bars show proposed calls. The orange line marks the gap to your target. At **B6 = 20, C6 = 135 and C37 = 12**, no bar reaches the 13-pack line. The two proposed calls together cover it.
 
@@ -117,6 +117,8 @@ python3 -m tests.curve
 python3 -m tests.live --disposable
 ```
 
+On main, setup uses PyProd to deliver [the starting offers](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/data/capacity.csv) on first install. A repeat setup keeps a validated delivery. The approval service compares Plan C36:C39 with the last delivered file on each request. Missing, invalid or changed offers block approval. You can still explore the workbook offline. [Verify the 18 → 12 change on a running bridge](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/docs/capacity.md#verify-both-deliveries-on-disposable-sco) · [Clean installation transcript](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/docs/clean-install.md). The v1.3.3 release predates this default.
+
 The setup uses Docker Compose to launch SCO, its gateway, the simulated weather feed and the shared MCP service. The first test checks all 51 quantities and exact order IDs. The second starts a temporary loopback bridge, rejects bad credentials and a changed plan, creates a real test issue and verifies its ID on retry. Find it in the [local SCO dashboard](http://localhost:52773/rush/). Stop the stack with `(cd .runtime/sco-mcp && docker compose -p scosheets down)`.
 
 ### Run the approval bridge in Compose
@@ -133,7 +135,7 @@ docker compose down
 unset SHEETS_TOKEN SCO_PASSWORD
 ```
 
-The [Compose service](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/compose.yaml) runs as a non-root user and listens on Linux loopback only. It stores the SQLite ledger in the approvals volume. The disposable test checks rejection of a bad token and a changed plan, posts a reviewed 20-pack plan, recreates the bridge, retries and verifies the same issue ID in SCO. It creates an Operations issue on first use. Keep the ledger with its database. Stop the SCO stack separately as above.
+The [Compose service](https://github.com/Xuefeng-Zhu/sco-sheets/blob/main/compose.yaml) runs as a non-root user and listens on Linux loopback only. It stores the SQLite ledger in the approvals volume. It mounts only the offers directory from the host, read-only. A new delivery takes effect without a container restart. The disposable test checks rejection of a bad token and a changed plan, posts a reviewed 20-pack plan, recreates the bridge, retries and verifies the same issue ID in SCO. It creates an Operations issue on first use. Keep the ledger with its database. Stop the SCO stack separately as above.
 
 ### Connect the send action
 

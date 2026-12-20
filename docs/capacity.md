@@ -8,7 +8,7 @@ Run `./setup.sh` on the disposable Linux host described in the README. The insta
 
 The sheet can explore scenarios offline. For a write, the bound script checks B11, the target, ready count and exact unlocked IDs before and after the dialog. The bridge requires agreement with local SCO and the IRIS result. A missing package, stale plan, split or covered target stops the write. The sole mutation is an Operations issue for an operator to follow up.
 
-## Optional supplier file delivery
+## Default supplier file delivery
 
 [Community Opportunity DPI-I-1077](https://ideas.intersystems.com/ideas/DPI-I-1077) asks for examples of inbound and outbound PyProd adapters. [SheetsFeed.Offers](../pyprod/offers.py) moves a supplier CSV from a drop directory to a separate approval inbox. The [one-batch importer](../import-offers.sh) verifies the pinned SDK checksum, starts the production in an idle USER namespace, copies the delivered bytes back to the host, compares them with the input, validates all four supplier IDs, the Monday date and integer limits, then atomically replaces the last valid CSV. It stops its own production. SC continues to serve warehouse data.
 
@@ -36,20 +36,22 @@ The [offline approval tests](../tests/test_bridge.py) replace the CSV in a tempo
 
 ### Verify both deliveries on disposable SCO
 
-After setup, with SCO_PASSWORD set, run from the repository root.
+Start with the [Compose instructions](../README.md#run-the-approval-bridge-in-compose) on main. Keep the bridge running after `python3 -m tests.live --disposable --compose`, with both variables still set. That test creates or reuses one disposable Operations issue for 13 Golden Oven packs.
 
 ```sh
-./import-offers.sh
-export SHEETS_OFFERS_FILE="$PWD/.runtime/current-offers.csv"
-python3 -m tests.live --disposable
 sed 's/,18,/,12,/' data/capacity.csv > .runtime/tight.csv
 ./import-offers.sh .runtime/tight.csv
-python3 -m tests.offers
+python3 -m tests.offers --compose
+./import-offers.sh
 ```
 
-The first run opens or reuses one test issue. The second delivery reduces Golden Oven from 18 to 12. The old request now fails before any SCO write. Sam can update C37 to 12 and see that no single supplier covers 13. With B6 at 25, Cocoa Ridge can cover the remaining eight.
+The second batch reduces Golden Oven from 18 to 12. The same bridge must reject the original request with HTTP 409 even if the issue is already in its ledger. Set C37 to 12 to explore the split at 20 usable packs. At 25 usable packs, Cocoa Ridge can cover the remaining eight. The last command restores the original delivery. Restore C37 to 18 in your copy before approving against that batch. [See the test results](clean-install.md).
 
-To use this check on subsequent approvals, launch `python3 bridge/server.py` in the same shell with SHEETS_TOKEN configured. The host process reads the file on each request. Leave SHEETS_OFFERS_FILE unset for manual scenario planning. Compose and the standard Sandcovery service default to manual inputs. This batch importer does not edit the Google Sheet or monitor future deliveries. If an import fails, the last validated batch stays in place. Verify the latest successful import before enabling writes.
+The host bridge reads `.runtime/offers/current-offers.csv` by default. `SHEETS_OFFERS_FILE` can point to another validated file. Compose mounts the directory at `/offers` so the non-root reader sees atomic replacements. If the file is missing, unreadable or invalid, approval stops. If a new import fails, the last valid file remains in place. Check the import result before resuming approvals. Updates are explicit batches. The importer does not watch suppliers or change cells in Google Sheets.
+
+### Upgrading an existing bridge
+
+If you previously used `.runtime/current-offers.csv`, import the latest approved source with `./import-offers.sh /path/to/offers.csv` before restarting the bridge. For the standalone process, run `unset SHEETS_OFFERS_FILE` if it still points to the old path. Rebuild Compose once to pick up the directory mount. Later imports need no restart.
 
 ## Isolated run on December 17, 2026
 

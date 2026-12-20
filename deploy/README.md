@@ -14,7 +14,9 @@ python3 deploy/sandcovery.py install "$BOX"
 python3 deploy/sandcovery.py pair "$BOX"
 ```
 
-Installation runs the pinned [setup script](../setup.sh), installs the ScoSheets IPM module, starts the bridge as a dedicated system user, and limits requests to POST /approve through nginx. On a setup error inspect /var/log/sco-sheets-setup.log and the sco-sheets systemd journal on the box. The installer refuses an existing stack. Use check for an already deployed box.
+Installation runs the pinned [setup script](../setup.sh), installs the ScoSheets IPM module, imports the initial supplier CSV with PyProd, starts the bridge as a dedicated system user, and limits requests to POST /approve through nginx. On a setup error inspect /var/log/sco-sheets-setup.log and the sco-sheets systemd journal on the box. The installer refuses an existing stack. Use check for an already deployed box.
+
+For later deliveries, run `./import-offers.sh /path/to/validated-source.csv` from `/opt/sco-sheets-data` on that disposable host. The service reads `.runtime/offers/current-offers.csv` under that directory on every approval. Match the four Plan inputs to the new limits before sending.
 
 ## Connect the Sheet
 
